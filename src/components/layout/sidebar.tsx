@@ -26,11 +26,11 @@ export function Sidebar() {
       <Suspense fallback={<NavList activeHref={undefined} collapsed={collapsed} />}>
         <ActiveNavList collapsed={collapsed} />
       </Suspense>
-      <div className="mt-auto flex flex-col justify-end px-2.5 pt-3">
-        <span className="truncate text-ui font-medium text-fg" title="Nigeria · NGN">
-          {collapsed ? "NG" : "Nigeria · NGN"}
-        </span>
-      </div>
+      {!collapsed && (
+        <div className="mt-auto flex flex-col justify-end px-2.5 pt-3">
+          <span className="truncate text-ui font-medium text-fg">Nigeria · NGN</span>
+        </div>
+      )}
     </aside>
   );
 }
@@ -73,7 +73,7 @@ function NavList({ activeHref, collapsed }: { activeHref: string | undefined; co
         <div key={group.label ?? i} className="flex flex-col gap-0.5">
           {group.label &&
             (collapsed ? (
-              <div className="mx-2.5 my-2.5 h-px bg-border" aria-hidden />
+              <div className="h-4" aria-hidden />
             ) : (
               <div className="h-7.5 px-2.5 pt-2.5 text-overline font-medium tracking-wide text-fg-muted uppercase">
                 {group.label}

@@ -43,6 +43,9 @@
   --color-nav-active: #edecf7;
   --color-avatar: #eae7ff;
   --color-tooltip: #242426;
+  --color-row-selected: #f1f0f8;
+  --color-selection-bar: #202024;
+  --color-overlay: rgb(21 21 33 / 0.4); /* dialog / drawer backdrop (not in Figma) */
 
   /* Status */
   --color-success: #126b47;
@@ -51,6 +54,12 @@
   --color-danger-bg: #fcecef;
   --color-pending: #5147e5;
   --color-pending-bg: #f0eeff;
+  --color-warning: #855a11; /* in review, waiting for payment, Savant Certified */
+  --color-warning-bg: #fff2d5;
+  --color-info: #215d93; /* open, refunded */
+  --color-info-bg: #e9f3fc;
+  --color-neutral: #65656d; /* draft, expired, disabled */
+  --color-neutral-bg: #f0f0f2;
 
   /* Chart series */
   --color-chart-requests: #5147e5;
@@ -125,12 +134,16 @@
 
   /* ---------- Layout sizes ---------- */
   --spacing-sidebar: 232px;
-  --spacing-sidebar-compact: 64px; /* estimated; not yet measured in Figma */
+  --spacing-sidebar-compact: 60px;
   --spacing-topbar: 60px;
   --spacing-nav-item: 38px;
   --spacing-control: 34px; /* buttons, search, breadcrumb */
   --spacing-row: 48px; /* table row */
-  --spacing-gutter: 76px; /* workspace horizontal padding */
+  --spacing-gutter: 76px; /* workspace horizontal padding at 1440px */
+  --spacing-content: 1056px; /* content column width, centred in the workspace */
+  --spacing-drawer: 496px;
+  --spacing-dialog: 560px;
+  --spacing-dialog-sm: 520px;
 }
 
 @layer base {
