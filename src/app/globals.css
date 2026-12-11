@@ -1,1 +1,148 @@
 @import "tailwindcss";
+
+/*
+ * Savant design tokens: the single source of truth for styling.
+ * Values come from the Figma "SAVANT DESIGN FILE":
+ *   - 02 Foundations (brand colours, type scale)
+ *   - 06 Admin Dashboard (admin neutrals, status colours, layout sizes)
+ *
+ * Tailwind's default palette is cleared so that only these tokens can be
+ * used: `bg-brand`, `text-fg-muted`, `rounded-card`, `text-title`, etc.
+ * Never hard-code hex values in components; add a token here instead.
+ */
+@theme {
+  /* ---------- Colour ---------- */
+  --color-*: initial;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Brand (Foundations / Brand colors) */
+  --color-brand: #5147e5;
+  --color-brand-deep: #3c31bd;
+  --color-brand-light: #8a6bf8;
+  --color-brand-soft: #a49cf2;
+  --color-ink: #151521;
+  --color-secondary: #505064;
+  --color-surface: #f7f7fb;
+  --color-lav: #f0eeff;
+  --color-ice: #eaf5ff;
+  --color-green: #147653;
+
+  /* Admin neutrals */
+  --color-fg: #171717; /* primary text */
+  --color-fg-muted: #65656d; /* secondary text, labels, axes */
+  --color-canvas: #ffffff; /* workspace background */
+  --color-sidebar: #fafafa;
+  --color-muted: #f5f5f6; /* metric cards, neutral buttons */
+  --color-panel: #f7f7f8; /* chart / analytics cards */
+  --color-border: #e9e9ec;
+  --color-border-strong: #b9b9c2; /* checkbox outline */
+  --color-nav-active: #edecf7;
+  --color-avatar: #eae7ff;
+  --color-tooltip: #242426;
+
+  /* Status */
+  --color-success: #126b47;
+  --color-success-bg: #e1f5eb;
+  --color-danger: #b32637;
+  --color-danger-bg: #fcecef;
+  --color-pending: #5147e5;
+  --color-pending-bg: #f0eeff;
+
+  /* Chart series */
+  --color-chart-requests: #5147e5;
+  --color-chart-offers: #1688b9;
+  --color-chart-verified: #16845e;
+  --color-chart-failed: #c87924;
+  --color-chart-marketplace: #5147e5;
+  --color-chart-direct: #a49cf2;
+  --color-chart-grid: #e9e9ec;
+
+  /* ---------- Typography ---------- */
+  /* Font variables are injected by next/font in src/app/layout.tsx */
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-numeric: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+
+  /* Foundations type scale */
+  --text-h1: 36px;
+  --text-h1--line-height: 40px;
+  --text-h1--letter-spacing: -0.03em;
+  --text-h2: 30px;
+  --text-h2--line-height: 32px;
+  --text-h2--letter-spacing: -0.03em;
+  --text-h3: 24px;
+  --text-h3--line-height: 28px;
+  --text-h3--letter-spacing: -0.02em;
+  --text-h4: 20px;
+  --text-h4--line-height: 24px;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 28px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 20px;
+  --text-body-xs: 12px;
+  --text-body-xs--line-height: 18px;
+
+  /* Admin dashboard scale */
+  --text-display: 46px; /* page title */
+  --text-display--line-height: 52px;
+  --text-display--letter-spacing: -0.0304em;
+  --text-metric: 30px; /* KPI value */
+  --text-metric--line-height: 36px;
+  --text-donut: 32px;
+  --text-donut--line-height: 43px;
+  --text-stat: 19px; /* attention-queue count */
+  --text-stat--line-height: 26px;
+  --text-title: 16px; /* card title, workspace name */
+  --text-title--line-height: 22px;
+  --text-lead: 15px; /* page subtitle */
+  --text-lead--line-height: 21px;
+  --text-ui: 13px; /* buttons, breadcrumb, metric label */
+  --text-ui--line-height: 18px;
+  --text-caption: 12px; /* table header, badges, chart subtitle */
+  --text-caption--line-height: 17px;
+  --text-micro: 11px;
+  --text-micro--line-height: 15px;
+  --text-overline: 10px; /* sidebar group label, axis ticks */
+  --text-overline--line-height: 14px;
+
+  /* ---------- Radius ---------- */
+  --radius-xs: 3px; /* checkbox */
+  --radius-card: 4px; /* metric / chart cards, icon buttons */
+  --radius-control: 5px; /* buttons, nav items */
+  --radius-mark: 6px; /* brand mark, menus */
+  --radius-popover: 8px; /* filter panels, export */
+  --radius-dialog: 10px; /* create / delete dialogs */
+  --radius-confirm: 12px; /* confirmation dialogs */
+  --radius-pill: 999px; /* status badges, avatars */
+
+  /* ---------- Shadow ---------- */
+  --shadow-menu: 0px 5px 18px 0px rgb(0 0 0 / 0.12);
+
+  /* ---------- Layout sizes ---------- */
+  --spacing-sidebar: 232px;
+  --spacing-sidebar-compact: 64px; /* estimated; not yet measured in Figma */
+  --spacing-topbar: 60px;
+  --spacing-nav-item: 38px;
+  --spacing-control: 34px; /* buttons, search, breadcrumb */
+  --spacing-row: 48px; /* table row */
+  --spacing-gutter: 76px; /* workspace horizontal padding */
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-body-sm text-fg;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+}
