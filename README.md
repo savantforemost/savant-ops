@@ -44,6 +44,10 @@ Then check `endpoints` in `config.ts` and the types in `types.ts` against the ba
 List endpoints receive `page`, `pageSize`, `search` and filters as repeated query parameters
 (`?status=open&status=expired`). Errors should return JSON `{ "message": "…" }`; the message is
 shown in the action's result dialog (e.g. "Deletion blocked").
+The top search bar calls `GET /admin/search?q=…&limit=…`, which should return
+`SearchResult[]` (see `types.ts`), scoped to the signed-in admin's role. The Overview reads
+`GET /admin/overview`; with mocks it is calculated live from the mock records, so it changes
+as you create users, certify professionals, etc.
 Once auth exists, register the token with `setAuthTokenGetter(() => token)`; the signed-in
 admin and role come from `GET /admin/me`.
 
@@ -59,7 +63,7 @@ same rules. With mock data, switch roles from the workspace menu (top of the sid
 ```
 src/app/(admin)/       routes; each page renders a feature view
 src/features/<name>/   screens, drawers and dialogs per area
-src/components/list/   ListScreen: tabs, filters, table, pagination, search
+src/components/list/   ListScreen: tabs, filters, table, pagination
 src/components/record/ record page layouts (header, cards, back button)
 src/components/ui/     primitives (Button, Badge, ActionDialog, Drawer, DataTable…)
 src/components/session SessionProvider (current admin) and RouteGuard

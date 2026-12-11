@@ -6,7 +6,6 @@ import type {
   Dispute,
   IdentityCheck,
   Job,
-  Overview,
   Professional,
   Service,
   SupportCase,
@@ -22,38 +21,6 @@ import type {
  */
 
 const at = (day: number, time: string) => `2026-11-${String(day).padStart(2, "0")}T${time}:00+01:00`;
-
-/* ---------- Overview ---------- */
-
-const week = ["2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"];
-const series = (values: number[]) => values.map((value, i) => ({ date: week[i], value }));
-
-const overview: Overview = {
-  period: { from: "2026-11-21", to: "2026-11-27" },
-  metrics: {
-    registeredUsers: { label: "Registered users", value: 1284, caption: "All registered accounts" },
-    verifiedProfessionals: { label: "Verified professionals", value: 186, caption: "24 certified professionals" },
-    openRequests: { label: "Open requests", value: 48, caption: "12 direct bookings" },
-    awaitingPayment: { label: "Awaiting payment", value: 16, caption: "Accepted offers" },
-  },
-  requestsAndOffers: [
-    { key: "requests", label: "Requests", points: series([12, 19, 16, 28, 24, 34, 31]) },
-    { key: "offers", label: "Offers", points: series([8, 13, 10, 18, 19, 25, 22]) },
-  ],
-  identityVerification: [
-    { key: "verified", label: "Verified", points: series([4, 8, 7, 13, 15, 19, 21]) },
-    { key: "failed", label: "Failed", points: series([2, 3, 1, 4, 3, 2, 2]) },
-  ],
-  openRequestsByType: [
-    { key: "marketplace", label: "Marketplace", value: 36 },
-    { key: "direct", label: "Direct bookings", value: 12 },
-  ],
-  needsAttention: [
-    { key: "identity-failures", label: "Identity check failures", count: 8, href: "/identity-checks" },
-    { key: "incomplete-pros", label: "Incomplete Pro profiles", count: 23, href: "/professionals" },
-    { key: "expiring-bookings", label: "Direct bookings expiring", count: 5, href: "/jobs" },
-  ],
-};
 
 /* ---------- Users ---------- */
 
@@ -207,7 +174,7 @@ function areaOf(proName: string | null) {
   return pro ? `${pro.area}, ${pro.city}` : "Ikeja, Lagos";
 }
 
-const jobs: Job[] = jobSeeds.map(([id, service, client, bookingType, status, hour, offerCount, target]) => ({
+const jobs: Job[] = jobSeeds.map(([id, service, client, bookingType, status, hour, offerCount, target], i) => ({
   id,
   service,
   clientId: userIdByName.get(client) ?? "",
@@ -219,7 +186,8 @@ const jobs: Job[] = jobSeeds.map(([id, service, client, bookingType, status, hou
   serviceArea: areaOf(target),
   bookingWindowHours: bookingType === "direct" ? 24 : null,
   currentOffer: offers[id] ?? null,
-  createdAt: at(27, `${String(Number(hour.slice(0, 2)) - 1).padStart(2, "0")}${hour.slice(2)}`),
+  // Requested over the week, most recent first; updated on 27 Nov.
+  createdAt: at(27 - (i % 7), `${String(Number(hour.slice(0, 2)) - 1).padStart(2, "0")}${hour.slice(2)}`),
   updatedAt: at(27, hour),
 }));
 
@@ -346,7 +314,6 @@ const sessions: AdminSession[] = [
 ];
 
 export const db = {
-  overview,
   users,
   professionals,
   identityChecks,

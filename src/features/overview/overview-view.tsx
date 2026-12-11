@@ -50,10 +50,10 @@ function OverviewContent({ data }: { data: Overview }) {
 
       <div className="grid gap-1.5 lg:grid-cols-2">
         <Panel title="Requests and offers" description="Daily marketplace activity">
-          <LineChart series={data.requestsAndOffers} colors={colors} max={40} />
+          <LineChart series={data.requestsAndOffers} colors={colors} />
         </Panel>
         <Panel title="Identity verification" description="Checks completed over the last 7 days">
-          <LineChart series={data.identityVerification} colors={colors} max={24} />
+          <LineChart series={data.identityVerification} colors={colors} />
         </Panel>
 
         <Panel title="Open requests by booking type" description={`${openTotal} open requests · snapshot`}>

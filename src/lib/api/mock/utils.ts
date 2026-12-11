@@ -29,7 +29,16 @@ export function matches(search: string | undefined, ...fields: (string | null | 
   return !q || fields.some((f) => f?.toLowerCase().includes(q));
 }
 
-export const nowIso = () => new Date().toISOString();
+/**
+ * Mock clock. The example records are dated in the week of 21–27 Nov 2026
+ * (as in Figma), so "now" starts on 27 Nov 2026 at 15:00 Lagos time and
+ * runs forward from page load. New records then land inside that week and
+ * show up on the Overview charts.
+ */
+const MOCK_START = Date.parse("2026-11-27T15:00:00+01:00");
+const loadedAt = Date.now();
+export const mockNow = () => new Date(MOCK_START + (Date.now() - loadedAt));
+export const nowIso = () => mockNow().toISOString();
 
 /** "USR-00390" style IDs: next number after the highest existing one. */
 export function nextId(prefix: string, existing: string[], width = 5) {

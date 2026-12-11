@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect } from "react";
-import { ChevronRight, PanelLeft, Search, Settings } from "lucide-react";
+import { Suspense } from "react";
+import { ChevronRight, PanelLeft, Settings } from "lucide-react";
 import { useCurrentAdmin } from "@/components/session/session-provider";
+import { GlobalSearch } from "./global-search";
 import { findNavItem } from "@/config/navigation";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -38,8 +39,8 @@ export function Topbar() {
         </Suspense>
       </div>
 
-      <Suspense fallback={<SearchBox placeholder="Search…" />}>
-        <RouteSearch placeholder={admin?.role === "viewer" ? "Search assigned users…" : "Search users, jobs, professionals…"} />
+      <Suspense fallback={<div className="h-control w-full max-w-82.5" />}>
+        <GlobalSearch placeholder={admin?.role === "viewer" ? "Search assigned users…" : "Search users, jobs, professionals…"} />
       </Suspense>
 
       <div className="flex h-control items-center gap-2.5">
@@ -59,32 +60,6 @@ export function Topbar() {
         </span>
       </div>
     </header>
-  );
-}
-
-/** Searches the list on the current screen; cleared when the route changes. */
-function RouteSearch({ placeholder }: { placeholder: string }) {
-  const pathname = usePathname();
-  const setSearch = useUiStore((s) => s.setSearch);
-  useEffect(() => setSearch(""), [pathname, setSearch]);
-  return <SearchBox placeholder={placeholder} />;
-}
-
-function SearchBox({ placeholder }: { placeholder: string }) {
-  const search = useUiStore((s) => s.search);
-  const setSearch = useUiStore((s) => s.setSearch);
-  return (
-    <label className="flex h-control w-full max-w-82.5 items-center gap-2 text-fg-muted">
-      <Search className="size-4 shrink-0 text-brand" strokeWidth={2} aria-hidden />
-      <span className="sr-only">Search</span>
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder={placeholder}
-        className="w-full bg-transparent text-body-sm text-fg outline-none placeholder:text-fg-muted"
-      />
-    </label>
   );
 }
 

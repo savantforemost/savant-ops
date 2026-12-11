@@ -1,6 +1,7 @@
 import * as overview from "./services/overview";
 import * as professionals from "./services/professionals";
 import * as records from "./services/records";
+import { search } from "./services/search";
 import * as session from "./services/session";
 import * as settings from "./services/settings";
 import * as users from "./services/users";
@@ -11,6 +12,7 @@ import * as users from "./services/users";
  */
 export const api = {
   session,
+  search,
   overview,
   users,
   professionals,

@@ -21,6 +21,7 @@ const id = (base: string) => (value: string) => `${base}/${encodeURIComponent(va
  */
 export const endpoints = {
   me: "/admin/me",
+  search: "/admin/search", // GET ?q=&limit=
 
   overview: "/admin/overview",
   recentRequests: "/admin/overview/recent-requests",

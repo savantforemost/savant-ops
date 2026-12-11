@@ -18,6 +18,8 @@ export function DonutChart({ slices, colors, centerLabel }: { slices: BreakdownS
   return (
     <div className="relative size-37.5 shrink-0">
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="size-full -rotate-90" aria-hidden>
+        {/* Track, visible when there is nothing to show yet. */}
+        <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" strokeWidth={STROKE} className="stroke-border" />
         {arcs.map(({ slice, length, offset }) => (
           <circle
             key={slice.key}

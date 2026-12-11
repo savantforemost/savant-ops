@@ -1,6 +1,10 @@
+"use client";
+
+import { useState } from "react";
 import type { ChartSeries } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDayTick } from "@/lib/format";
+import { niceMax } from "./scale";
 
 /** Maps a series key to its token-based stroke and fill classes. */
 export type SeriesColors = Record<string, { stroke: string; fill: string }>;
@@ -8,45 +12,101 @@ export type SeriesColors = Record<string, { stroke: string; fill: string }>;
 const W = 493;
 const H = 154;
 const PLOT = { left: 28, right: 487, top: 8, bottom: 120 };
+const TICKS = 4;
+
+const dayLabel = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 /**
- * Simple multi-series line chart matching the Figma analytics cards:
- * dotted gridlines, 5 y ticks, one x tick per point.
+ * Multi-series line chart in the style of the Figma analytics cards
+ * (dotted gridlines, five y ticks, one x tick per point). The y axis scales
+ * to the data; hovering shows the values for that day.
  */
-export function LineChart({ series, colors, max }: { series: ChartSeries[]; colors: SeriesColors; max: number }) {
-  const n = series[0]?.points.length ?? 0;
-  const x = (i: number) => PLOT.left + (n <= 1 ? 0 : (i * (PLOT.right - PLOT.left)) / (n - 1));
+export function LineChart({ series, colors }: { series: ChartSeries[]; colors: SeriesColors }) {
+  const [active, setActive] = useState<number | null>(null);
+  const points = series[0]?.points ?? [];
+  const n = points.length;
+  const peak = Math.max(0, ...series.flatMap((s) => s.points.map((p) => p.value)));
+  const max = niceMax(peak, TICKS);
+  const empty = n === 0 || peak === 0;
+
+  const x = (i: number) => PLOT.left + (n <= 1 ? (PLOT.right - PLOT.left) / 2 : (i * (PLOT.right - PLOT.left)) / (n - 1));
   const y = (v: number) => PLOT.bottom - (v / max) * (PLOT.bottom - PLOT.top);
-  const ticks = [0, 1, 2, 3, 4].map((i) => (max / 4) * i);
+  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => (max / TICKS) * i);
+  const summary = series.map((s) => `${s.label} ${s.points.reduce((a, p) => a + p.value, 0)}`).join(", ");
+
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (n === 0) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - box.left) / box.width) * W;
+    const i = n <= 1 ? 0 : Math.round(((px - PLOT.left) / (PLOT.right - PLOT.left)) * (n - 1));
+    setActive(Math.min(n - 1, Math.max(0, i)));
+  };
 
   return (
     <div className="flex flex-col gap-2">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={series.map((s) => s.label).join(" and ")}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={PLOT.left} x2={PLOT.right} y1={y(t)} y2={y(t)} className="stroke-chart-grid" strokeDasharray="2 3" />
-            <text x={0} y={y(t) + 4} className="fill-fg-muted text-overline">
-              {Math.round(t)}
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="h-auto w-full touch-none"
+          role="img"
+          aria-label={empty ? "No activity in this period" : `Totals for the period: ${summary}`}
+          onPointerMove={onMove}
+          onPointerLeave={() => setActive(null)}
+        >
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={PLOT.left} x2={PLOT.right} y1={y(t)} y2={y(t)} className="stroke-chart-grid" strokeDasharray="2 3" />
+              <text x={0} y={y(t) + 4} className="fill-fg-muted text-overline">
+                {Number.isInteger(t) ? t : t.toFixed(1)}
+              </text>
+            </g>
+          ))}
+          {points.map((p, i) => (
+            <text key={p.date} x={x(i)} y={H - 6} textAnchor="middle" className="fill-fg-muted text-overline">
+              {formatDayTick(p.date, i)}
             </text>
-          </g>
-        ))}
-        {series[0]?.points.map((p, i) => (
-          <text key={p.date} x={x(i)} y={H - 6} textAnchor="middle" className="fill-fg-muted text-overline">
-            {formatDayTick(p.date, i)}
-          </text>
-        ))}
-        {series.map((s) => (
-          <polyline
-            key={s.key}
-            fill="none"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            className={colors[s.key]?.stroke}
-            points={s.points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}
-          />
-        ))}
-      </svg>
+          ))}
+          {active !== null && <line x1={x(active)} x2={x(active)} y1={PLOT.top} y2={PLOT.bottom} className="stroke-border-strong" />}
+          {series.map((s) => (
+            <polyline
+              key={s.key}
+              fill="none"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              className={colors[s.key]?.stroke}
+              points={s.points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}
+            />
+          ))}
+          {active !== null &&
+            series.map((s) => (
+              <circle key={s.key} cx={x(active)} cy={y(s.points[active]?.value ?? 0)} r={3.5} className={cn("fill-white", colors[s.key]?.stroke)} strokeWidth={2} />
+            ))}
+        </svg>
+
+        {empty && (
+          <p className="pointer-events-none absolute inset-x-0 top-[38%] text-center text-caption text-fg-muted">No activity in this period yet</p>
+        )}
+
+        {active !== null && points[active] && (
+          <div
+            role="status"
+            className="pointer-events-none absolute top-0 z-10 min-w-30 -translate-x-1/2 rounded-card bg-tooltip px-2.5 py-2 text-caption text-white"
+            style={{ left: `${Math.min(85, Math.max(15, (x(active) / W) * 100))}%` }}
+          >
+            <p className="mb-1 text-white/70">{dayLabel.format(new Date(points[active].date))}</p>
+            {series.map((s) => (
+              <p key={s.key} className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5">
+                  <span className={cn("size-2 rounded-pill", colors[s.key]?.fill)} aria-hidden />
+                  {s.label}
+                </span>
+                <span className="font-medium">{s.points[active]?.value ?? 0}</span>
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
       <Legend items={series.map((s) => ({ key: s.key, label: s.label }))} colors={colors} />
     </div>
   );

@@ -10,9 +10,7 @@ import { FilterChips, FilterDialog, type FilterCategory, type FilterValues } fro
 import { Pagination } from "@/components/ui/pagination";
 import { Tabs } from "@/components/ui/tabs";
 import { useApi } from "@/hooks/use-api";
-import { useDebounced } from "@/hooks/use-debounced";
 import type { ListParams, Paginated } from "@/lib/api";
-import { useUiStore } from "@/stores/ui-store";
 
 export const PAGE_SIZE = 25;
 
@@ -82,11 +80,9 @@ export function ListScreen<T, P extends ListParams>({
   const [applied, setApplied] = useState<FilterValues>({});
   const [filterOpen, setFilterOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const search = useDebounced(useUiStore((s) => s.search));
 
   const params = {
     ...mergeParams(tabs.find((t) => t.value === tab)?.params, applied),
-    search: search || undefined,
     page,
     pageSize: PAGE_SIZE,
   } as unknown as P;

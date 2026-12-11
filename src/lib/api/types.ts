@@ -368,3 +368,23 @@ export interface Overview {
   openRequestsByType: BreakdownSlice[];
   needsAttention: AttentionItem[];
 }
+
+/* ---------- Global search ---------- */
+
+export type SearchResultType =
+  | "user"
+  | "professional"
+  | "job"
+  | "identity_check"
+  | "service"
+  | "transaction"
+  | "dispute"
+  | "support_case";
+
+/** One match from GET /admin/search?q=…, scoped by the backend to the admin's role. */
+export interface SearchResult {
+  type: SearchResultType;
+  id: ID;
+  title: string; // "Musa Abdullahi", "SAV-01852"
+  subtitle: string; // "USR-00383 · Kano", "Generator repair · Ngozi Okafor"
+}
