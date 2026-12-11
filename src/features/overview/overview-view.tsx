@@ -89,7 +89,7 @@ function OverviewContent({ data }: { data: Overview }) {
       </div>
 
       <div>
-        <ButtonLink href="/jobs">View recent requests</ButtonLink>
+        <ButtonLink href="/overview/recent-requests">View recent requests</ButtonLink>
       </div>
     </>
   );

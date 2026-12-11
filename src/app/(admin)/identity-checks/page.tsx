@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { IdentityChecksView } from "@/features/identity-checks/identity-checks";
 
 export const metadata: Metadata = { title: "Identity checks" };
 
 export default function Page() {
-  return <ComingSoon title="Identity checks" description="Review identity verification results." />;
+  return <IdentityChecksView />;
 }

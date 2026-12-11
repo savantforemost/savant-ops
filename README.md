@@ -27,9 +27,12 @@ Components never call `fetch` directly. They use `api` from `src/lib/api`:
 | `lib/api/config.ts` | Base URL, mock switch, and every endpoint path |
 | `lib/api/http.ts` | Fetch client: JSON, errors (`ApiError`), bearer token |
 | `lib/api/services/*` | One function per operation; returns mocks or calls the API |
-| `lib/api/mock/fixtures.ts` | Example records copied from the Figma screens |
+| `lib/api/mock/db.ts` | In-memory database seeded with the example records from Figma |
+| `lib/api/mock/guard.ts` | Permission checks and audit entries, mirroring the backend |
 
-The app serves mock data until the backend is ready. To switch, copy `.env.example` to
+The app serves mock data until the backend is ready. Mock actions really change the data
+(suspend, restore, delete, create, certify, invite, change role…), are checked against the
+current role, and write audit-log entries. Changes last until the page is reloaded. To switch, copy `.env.example` to
 `.env.local` and set:
 
 ```bash
@@ -38,21 +41,35 @@ NEXT_PUBLIC_USE_MOCKS=false
 ```
 
 Then check `endpoints` in `config.ts` and the types in `types.ts` against the backend contract.
-Once auth exists, register the token with `setAuthTokenGetter(() => token)`.
+List endpoints receive `page`, `pageSize`, `search` and filters as repeated query parameters
+(`?status=open&status=expired`). Errors should return JSON `{ "message": "…" }`; the message is
+shown in the action's result dialog (e.g. "Deletion blocked").
+Once auth exists, register the token with `setAuthTokenGetter(() => token)`; the signed-in
+admin and role come from `GET /admin/me`.
+
+## Roles
+
+Super admin, Administrator and Viewer, as in the Figma "Roles & permissions" matrix
+(`src/lib/permissions.ts`). The UI hides what a role cannot do; the backend must enforce the
+same rules. With mock data, switch roles from the workspace menu (top of the sidebar) under
+"Preview as". That switch does not appear when using the real API.
 
 ## Structure
 
 ```
 src/app/(admin)/       routes; each page renders a feature view
-src/features/<name>/   screen-level components (overview, users, …)
-src/components/ui/     shared primitives (Button, Tabs, StatusBadge, …)
-src/components/layout/ sidebar, top bar, page header
-src/config/navigation  sidebar items and groups
-src/stores/            Zustand stores (UI state)
+src/features/<name>/   screens, drawers and dialogs per area
+src/components/list/   ListScreen: tabs, filters, table, pagination, search
+src/components/record/ record page layouts (header, cards, back button)
+src/components/ui/     primitives (Button, Badge, ActionDialog, Drawer, DataTable…)
+src/components/session SessionProvider (current admin) and RouteGuard
+src/config/            navigation and every status label / badge colour
+src/stores/            Zustand stores (UI, mock role, data refresh)
 ```
 
 ## Status
 
-Built: tokens, app shell with collapsible sidebar, Overview, Users list.
-Placeholders: Professionals, Identity checks, Jobs, Service catalogue, Payments, Disputes,
-Support, Audit log, Settings, plus record details, drawers and dialogs.
+Built from the Figma export: every list screen, record page, drawer, confirmation and result
+dialog, filter panel, settings (General, Team, Sessions), roles, and the Viewer screens.
+
+Disabled until designed: Export, Add service, Edit service, Review decision.

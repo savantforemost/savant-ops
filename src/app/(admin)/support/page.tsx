@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { SupportView } from "@/features/support/support";
 
 export const metadata: Metadata = { title: "Support" };
 
 export default function Page() {
-  return <ComingSoon title="Support" description="Planned: customer support requests." />;
+  return <SupportView />;
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { ServiceCatalogueView } from "@/features/service-catalogue/service-catalogue";
 
 export const metadata: Metadata = { title: "Service catalogue" };
 
 export default function Page() {
-  return <ComingSoon title="Service catalogue" description="Manage the services offered on Savant." />;
+  return <ServiceCatalogueView />;
 }

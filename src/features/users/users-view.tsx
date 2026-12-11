@@ -1,171 +1,97 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Funnel, Plus } from "lucide-react";
-import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { Download, Plus, X } from "lucide-react";
+import { ListScreen } from "@/components/list/list-screen";
+import { ReadOnlyBanner } from "@/components/record/record";
+import { useCan, useCurrentAdmin } from "@/components/session/session-provider";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { ErrorState } from "@/components/ui/error-state";
-import { Pagination } from "@/components/ui/pagination";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { Tabs, type TabOption } from "@/components/ui/tabs";
-import { useApi } from "@/hooks/use-api";
-import { api, type User, type UserStatus } from "@/lib/api";
-import { cn } from "@/lib/cn";
+import type { Column } from "@/components/ui/data-table";
+import { identityStatusLabel, optionsOf, userStatus } from "@/config/statuses";
+import { api, type User } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { CreateUserDialog } from "./user-dialogs";
+import { UserDrawer } from "./user-drawer";
 
-type Tab = "all" | Extract<UserStatus, "verified" | "pending" | "suspended">;
-
-const tabs: TabOption<Tab>[] = [
-  { value: "all", label: "All users" },
-  { value: "verified", label: "Verified" },
-  { value: "pending", label: "Pending" },
-  { value: "suspended", label: "Suspended" },
+const columns: Column<User>[] = [
+  {
+    key: "name",
+    header: "Name",
+    width: "w-44.5",
+    cell: (u) => (
+      <span className="flex items-center gap-2">
+        <Avatar name={u.name} src={u.avatarUrl} />
+        <span className="truncate">{u.name}</span>
+      </span>
+    ),
+  },
+  { key: "id", header: "Account ID", width: "w-35", cell: (u) => u.id },
+  { key: "contact", header: "Contact", width: "w-60", cell: (u) => u.contact },
+  { key: "status", header: "Status", width: "w-34.5", cell: (u) => <Badge {...userStatus[u.status]} /> },
+  { key: "location", header: "Location", width: "w-40", cell: (u) => u.location ?? "—" },
+  { key: "joined", header: "Joined", width: "w-42", cell: (u) => formatDate(u.joinedAt) },
 ];
 
-const PAGE_SIZE = 25;
+const tabs = [
+  { value: "all", label: "All users" },
+  { value: "verified", label: "Verified", params: { status: ["verified"] } },
+  { value: "pending", label: "Pending", params: { status: ["pending"] } },
+  { value: "suspended", label: "Suspended", params: { status: ["suspended"] } },
+];
 
-const columns = [
-  { label: "Name", className: "w-44.5" },
-  { label: "Account ID", className: "w-35" },
-  { label: "Contact", className: "w-60" },
-  { label: "Status", className: "w-34.5" },
-  { label: "Location", className: "w-40" },
-  { label: "Joined", className: "w-42" },
+const filters = [
+  { key: "status", label: "Status", options: optionsOf(userStatus) },
+  { key: "identityStatus", label: "Identity status", options: optionsOf(identityStatusLabel) },
+  { key: "location", label: "Location", options: ["Abuja", "Enugu", "Kano", "Lagos"].map((l) => ({ value: l, label: l })) },
 ];
 
 export function UsersView() {
-  const [tab, setTab] = useState<Tab>("all");
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-  const { data, error, isLoading, refetch } = useApi(
-    () => api.users.listUsers({ status: tab === "all" ? undefined : tab, page, pageSize: PAGE_SIZE }),
-    [tab, page],
-  );
-
-  const rows = data?.items ?? [];
-  const allSelected = rows.length > 0 && rows.every((u) => selected.has(u.id));
-  const someSelected = rows.some((u) => selected.has(u.id));
-
-  const changeTab = (next: Tab) => {
-    setTab(next);
-    setPage(1);
-    setSelected(new Set());
-  };
-
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((u) => u.id)));
+  const viewer = useCurrentAdmin()?.role === "viewer";
+  const canCreate = useCan("users.manage");
+  const [creating, setCreating] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <PageContent>
-      <PageHeader title="Users" description="Manage individual accounts, identity status and access." />
-
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex-1">
-          <Tabs label="Filter users by status" options={tabs} value={tab} onChange={changeTab} />
-        </div>
-        {/* Filter, export and create flows are designed but not wired yet. */}
-        <Button>
-          <Funnel className="size-3.75" aria-hidden />
-          Filter
-        </Button>
-        <Button>
-          <Download className="size-3.75" aria-hidden />
-          Export
-        </Button>
-        <Button variant="primary">
-          <Plus className="size-3.75" aria-hidden />
-          Create user
-        </Button>
-      </div>
-
-      {error && <ErrorState error={error} onRetry={refetch} />}
-
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-225 border-collapse text-left">
-          <thead>
-            <tr className="h-10 border-b border-border">
-              <th className="w-8 pl-2">
-                <Checkbox
-                  aria-label="Select all users on this page"
-                  checked={allSelected}
-                  indeterminate={someSelected && !allSelected}
-                  onChange={toggleAll}
-                  disabled={rows.length === 0}
-                />
-              </th>
-              {columns.map((col) => (
-                <th key={col.label} className={cn("px-2.5 text-caption font-medium text-fg-muted", col.className)}>
-                  {col.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody aria-busy={isLoading}>
-            {isLoading && !data
-              ? Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)
-              : rows.map((user) => (
-                  <UserRow key={user.id} user={user} selected={selected.has(user.id)} onToggle={() => toggle(user.id)} />
-                ))}
-            {data && rows.length === 0 && (
-              <tr>
-                <td colSpan={columns.length + 1} className="py-12 text-center text-body-sm text-fg-muted">
-                  No users match this filter.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />}
-      </div>
-    </PageContent>
-  );
-}
-
-function UserRow({ user, selected, onToggle }: { user: User; selected: boolean; onToggle: () => void }) {
-  return (
-    <tr className={cn("h-row border-b border-border text-body-sm text-fg", selected && "bg-surface")}>
-      <td className="pl-2">
-        <Checkbox aria-label={`Select ${user.name}`} checked={selected} onChange={onToggle} />
-      </td>
-      <td className="px-2.5">
-        <span className="flex items-center gap-2">
-          <Avatar name={user.name} src={user.avatarUrl} />
-          <span className="truncate">{user.name}</span>
-        </span>
-      </td>
-      <td className="px-2.5">{user.id}</td>
-      <td className="px-2.5">{user.contact}</td>
-      <td className="px-2.5">
-        <StatusBadge status={user.status} />
-      </td>
-      <td className="px-2.5">{user.location}</td>
-      <td className="px-2.5">{formatDate(user.joinedAt)}</td>
-    </tr>
-  );
-}
-
-function SkeletonRow() {
-  return (
-    <tr className="h-row border-b border-border">
-      <td className="pl-2">
-        <Skeleton className="size-4" />
-      </td>
-      {columns.map((col) => (
-        <td key={col.label} className="px-2.5">
-          <Skeleton className="h-4 w-3/4" />
-        </td>
-      ))}
-    </tr>
+    <>
+      <ListScreen
+        title="Users"
+        description={viewer ? "View assigned customer accounts and identity status." : "Manage individual accounts, identity status and access."}
+        entity="users"
+        tabs={tabs}
+        filters={filters}
+        fetch={api.users.listUsers}
+        columns={columns}
+        rowId={(u) => u.id}
+        rowLabel={(u) => u.name}
+        onRowClick={(u) => setOpenId(u.id)}
+        readOnly={viewer}
+        banner={viewer ? <ReadOnlyBanner /> : undefined}
+        actions={
+          canCreate && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="size-3.75" aria-hidden />
+              Create user
+            </Button>
+          )
+        }
+        selectionBar={(selected, clear) => (
+          <div className="sticky bottom-4 z-10 flex h-12.5 items-center gap-5 rounded-control bg-selection-bar px-4 text-body-sm text-white">
+            <span className="font-medium">{selected.size} selected</span>
+            <button type="button" disabled title="Export is not available yet" className="flex items-center gap-2 opacity-50">
+              <Download className="size-4" aria-hidden />
+              Export selection
+            </button>
+            <button type="button" onClick={clear} className="flex items-center gap-2 hover:opacity-80">
+              <X className="size-4" aria-hidden />
+              Clear selection
+            </button>
+          </div>
+        )}
+      />
+      <CreateUserDialog open={creating} onClose={() => setCreating(false)} />
+      <UserDrawer userId={openId} onClose={() => setOpenId(null)} />
+    </>
   );
 }
