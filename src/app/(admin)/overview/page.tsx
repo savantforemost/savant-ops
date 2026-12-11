@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { OverviewView } from "@/features/overview/overview-view";
 
 export const metadata: Metadata = { title: "Overview" };
 
 export default function Page() {
-  return <ComingSoon title="Overview" description="Marketplace activity." />;
+  return <OverviewView />;
 }
