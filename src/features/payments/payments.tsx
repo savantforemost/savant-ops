@@ -73,7 +73,8 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
               [transactionTypeLabel[t.type], formatNaira(t.amount)],
               ["Release status", t.releaseStatus],
               ["Commission", `${t.commission}%`],
-              ["Pro payout", formatNaira(t.proPayout)],
+              // A payout's own amount is the first row; don't repeat it.
+              ...(t.type === "pro_payout" ? [] : [["Pro payout", formatNaira(t.proPayout)] as [string, string]]),
             ]}
           />
         </>
