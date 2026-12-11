@@ -1,11 +1,19 @@
 /* eslint-disable @next/next/no-img-element -- avatar URLs come from the API host, which is not configured for next/image yet */
 import { initials } from "@/lib/format";
+import { cn } from "@/lib/cn";
 
-export function Avatar({ name, src }: { name: string; src?: string }) {
-  if (src) return <img src={src} alt="" className="size-6.5 shrink-0 rounded-pill object-cover" />;
+const sizes = {
+  sm: "size-6.5 text-overline", // table rows
+  md: "size-7.5 text-micro", // team table
+  lg: "size-16 text-h3", // drawers
+  xl: "size-22 text-h2", // record pages
+};
+
+export function Avatar({ name, src, size = "sm" }: { name: string; src?: string; size?: keyof typeof sizes }) {
+  if (src) return <img src={src} alt="" className={cn("shrink-0 rounded-pill object-cover", sizes[size])} />;
   return (
     <span
-      className="flex size-6.5 shrink-0 items-center justify-center rounded-pill bg-avatar text-overline font-medium text-brand"
+      className={cn("flex shrink-0 items-center justify-center rounded-pill bg-avatar font-medium text-brand", sizes[size])}
       aria-hidden
     >
       {initials(name)}

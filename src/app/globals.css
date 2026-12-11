@@ -100,6 +100,12 @@
   --text-display: 46px; /* page title */
   --text-display--line-height: 52px;
   --text-display--letter-spacing: -0.0304em;
+  --text-record: 40px; /* record page title (SAV-01852, TX-00182…) */
+  --text-record--line-height: 46px;
+  --text-record--letter-spacing: -0.02em;
+  --text-person: 34px; /* name on user / professional records */
+  --text-person--line-height: 40px;
+  --text-person--letter-spacing: -0.03em;
   --text-metric: 30px; /* KPI value */
   --text-metric--line-height: 36px;
   --text-donut: 32px;

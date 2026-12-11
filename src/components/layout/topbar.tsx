@@ -2,41 +2,45 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { ChevronRight, PanelLeft, Search, Settings } from "lucide-react";
+import { useCurrentAdmin } from "@/components/session/session-provider";
 import { findNavItem } from "@/config/navigation";
 import { useUiStore } from "@/stores/ui-store";
 
 export function Topbar() {
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
+  const admin = useCurrentAdmin();
+  const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
     <header className="flex h-topbar shrink-0 items-center justify-between gap-6 px-7">
       <div className="flex h-control min-w-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="flex size-7.5 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg"
-        >
-          <PanelLeft className="size-4.5" strokeWidth={1.75} aria-hidden />
-        </button>
-        <Suspense fallback={<Breadcrumb current={undefined} />}>
+        <span className="group relative">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={toggleLabel}
+            className="flex size-7.5 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg"
+          >
+            <PanelLeft className="size-4.5" strokeWidth={1.75} aria-hidden />
+          </button>
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute top-full left-0 z-30 mt-1.5 hidden rounded-card bg-tooltip px-2.5 py-2 text-caption whitespace-nowrap text-white group-focus-within:block group-hover:block"
+          >
+            {toggleLabel}
+          </span>
+        </span>
+        <Suspense fallback={<Breadcrumb pathname={null} />}>
           <ActiveBreadcrumb />
         </Suspense>
       </div>
 
-      <label className="flex h-control w-full max-w-82.5 items-center gap-2 text-fg-muted">
-        <Search className="size-4 shrink-0 text-brand" strokeWidth={2} aria-hidden />
-        <span className="sr-only">Search</span>
-        <input
-          type="search"
-          placeholder="Search users, jobs, professionals…"
-          className="w-full bg-transparent text-body-sm text-fg outline-none placeholder:text-fg-muted"
-        />
-      </label>
+      <Suspense fallback={<SearchBox placeholder="Search…" />}>
+        <RouteSearch placeholder={admin?.role === "viewer" ? "Search assigned users…" : "Search users, jobs, professionals…"} />
+      </Suspense>
 
       <div className="flex h-control items-center gap-2.5">
         <Link
@@ -48,29 +52,73 @@ export function Topbar() {
         </Link>
         <span
           className="flex size-7 items-center justify-center rounded-pill bg-lav text-ui font-medium text-brand"
-          aria-label="Signed in as Admin"
+          aria-label={admin ? `Signed in as ${admin.name}` : undefined}
+          title={admin?.name}
         >
-          A
+          {admin?.name.charAt(0) ?? ""}
         </span>
       </div>
     </header>
   );
 }
 
-function ActiveBreadcrumb() {
+/** Searches the list on the current screen; cleared when the route changes. */
+function RouteSearch({ placeholder }: { placeholder: string }) {
   const pathname = usePathname();
-  return <Breadcrumb current={findNavItem(pathname)?.label} />;
+  const setSearch = useUiStore((s) => s.setSearch);
+  useEffect(() => setSearch(""), [pathname, setSearch]);
+  return <SearchBox placeholder={placeholder} />;
 }
 
-function Breadcrumb({ current }: { current: string | undefined }) {
+function SearchBox({ placeholder }: { placeholder: string }) {
+  const search = useUiStore((s) => s.search);
+  const setSearch = useUiStore((s) => s.setSearch);
+  return (
+    <label className="flex h-control w-full max-w-82.5 items-center gap-2 text-fg-muted">
+      <Search className="size-4 shrink-0 text-brand" strokeWidth={2} aria-hidden />
+      <span className="sr-only">Search</span>
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={placeholder}
+        className="w-full bg-transparent text-body-sm text-fg outline-none placeholder:text-fg-muted"
+      />
+    </label>
+  );
+}
+
+function ActiveBreadcrumb() {
+  return <Breadcrumb pathname={usePathname()} />;
+}
+
+function Breadcrumb({ pathname }: { pathname: string | null }) {
+  const section = findNavItem(pathname);
+  const detail = useUiStore((s) => s.detailCrumb);
+  const isDetail = !!section && !!detail && pathname !== section.href;
+
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-ui">
       <span className="text-fg-muted">Admin</span>
-      {current && (
+      {section && (
         <>
-          <ChevronRight className="size-3 text-fg-muted" aria-hidden />
+          <ChevronRight className="size-3 shrink-0 text-fg-muted" aria-hidden />
+          {isDetail ? (
+            <Link href={section.href} className="truncate text-fg-muted hover:text-fg">
+              {section.label}
+            </Link>
+          ) : (
+            <span className="truncate font-medium text-fg" aria-current="page">
+              {section.label}
+            </span>
+          )}
+        </>
+      )}
+      {isDetail && (
+        <>
+          <ChevronRight className="size-3 shrink-0 text-fg-muted" aria-hidden />
           <span className="truncate font-medium text-fg" aria-current="page">
-            {current}
+            {detail}
           </span>
         </>
       )}
