@@ -11,7 +11,8 @@ export class ApiError extends Error {
   }
 }
 
-type Query = Record<string, string | number | boolean | undefined | null>;
+type Scalar = string | number | boolean | undefined | null;
+export type Query = Record<string, Scalar | Scalar[]>;
 
 interface RequestOptions extends Omit<RequestInit, "body"> {
   query?: Query;
@@ -28,8 +29,8 @@ export function setAuthTokenGetter(getter: typeof getAuthToken) {
 function buildUrl(path: string, query?: Query) {
   const url = new URL(`${API_BASE_URL}${path}`);
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null && value !== "") {
-      url.searchParams.set(key, String(value));
+    for (const v of Array.isArray(value) ? value : [value]) {
+      if (v !== undefined && v !== null && v !== "") url.searchParams.append(key, String(v));
     }
   }
   return url.toString();
