@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pause, Play, RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -16,21 +16,32 @@ const LEVEL_TONE: Record<ServerLogLevel, "danger" | "pending" | "neutral"> = {
   info: "neutral",
 };
 
+const POLL_INTERVALS = [
+  { value: 0, label: "Off" },
+  { value: 2000, label: "2s" },
+  { value: 5000, label: "5s" },
+  { value: 10000, label: "10s" },
+  { value: 30000, label: "30s" },
+] as const;
+
 export function ServerLogsView() {
   const apiEnv = useSessionStore((s) => s.apiEnv);
   const [level, setLevel] = useState<ServerLogLevel | "all">("all");
   const [source, setSource] = useState<ServerLogSource | "all">("all");
   const [search, setSearch] = useState("");
-  const [live, setLive] = useState(false);
+  const [pollMs, setPollMs] = useState<number>(5000);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ServerLogEntry[]>([]);
   const [totalBuffered, setTotalBuffered] = useState(0);
+  const [lastFetchMs, setLastFetchMs] = useState<number | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const started = performance.now();
     try {
       const res = await api.serverLogs.list({
         level: level === "all" ? undefined : level,
@@ -40,6 +51,8 @@ export function ServerLogsView() {
       });
       setItems(res.items);
       setTotalBuffered(res.totalBuffered);
+      setLastFetchMs(Math.round(performance.now() - started));
+      setLastUpdated(new Date().toLocaleTimeString());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load server logs.");
     } finally {
@@ -52,12 +65,12 @@ export function ServerLogsView() {
   }, [load, apiEnv]);
 
   useEffect(() => {
-    if (!live) return;
+    if (pollMs <= 0) return;
     const timer = window.setInterval(() => {
       void load();
-    }, 5_000);
+    }, pollMs);
     return () => window.clearInterval(timer);
-  }, [live, load]);
+  }, [pollMs, load]);
 
   return (
     <div className="mx-auto max-w-310 space-y-6 px-7 py-6">
@@ -65,21 +78,45 @@ export function ServerLogsView() {
         <div>
           <h1 className="text-h2 font-medium text-fg">Server logs</h1>
           <p className="mt-1 text-body-sm text-fg-muted">
-            Live HTTP requests, warnings, and errors from the backend ring buffer (Super Admin only · {items.length} of {totalBuffered} buffered).
+            Live HTTP requests, warnings, and errors (Super Admin only · {items.length} of {totalBuffered} buffered
+            {lastUpdated ? ` · Updated ${lastUpdated}` : ""}
+            {lastFetchMs !== null ? ` (${lastFetchMs}ms)` : ""}).
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant={live ? "primary" : "neutral"}
-            onClick={() => setLive((v) => !v)}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Auto-refresh interval"
+            className="flex items-center gap-1 rounded-control bg-muted p-1"
           >
-            {live ? <Pause className="size-3.75" aria-hidden /> : <Play className="size-3.75" aria-hidden />}
-            {live ? "Live (5s)" : "Auto-refresh"}
-          </Button>
+            <span className="flex items-center gap-1.5 px-2 text-caption text-fg-muted">
+              <span
+                className={cn(
+                  "size-1.75 rounded-pill",
+                  pollMs > 0 ? "animate-pulse bg-success" : "bg-border",
+                )}
+                aria-hidden
+              />
+              Refresh
+            </span>
+            {POLL_INTERVALS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setPollMs(opt.value)}
+                className={cn(
+                  "rounded-card px-2 py-1 text-caption font-medium transition-colors",
+                  pollMs === opt.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <Button variant="neutral" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={cn("size-3.75", loading && "animate-spin")} aria-hidden />
-            Refresh
+            Now
           </Button>
         </div>
       </div>
