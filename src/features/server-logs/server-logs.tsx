@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, Search } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { ErrorState } from "@/components/ui/error-state";
@@ -15,10 +14,10 @@ import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session-store";
 
-const LEVEL_TONE: Record<ServerLogLevel, "danger" | "pending" | "neutral"> = {
-  error: "danger",
-  warn: "pending",
-  info: "neutral",
+const LEVEL_TEXT_CLASS: Record<ServerLogLevel, string> = {
+  error: "text-danger",
+  warn: "text-warning",
+  info: "text-fg-muted",
 };
 
 const POLL_INTERVALS = [
@@ -210,8 +209,10 @@ export function ServerLogsView() {
                 className="flex w-full flex-wrap items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-muted/50"
               >
                 <span className="shrink-0 text-fg-muted">{formatDateTime(row.timestamp)}</span>
-                <Badge label={row.level.toUpperCase()} tone={LEVEL_TONE[row.level]} />
-                <span className="rounded-pill bg-muted px-2 py-0.5 text-[10px] uppercase text-fg-muted">
+                <span className={cn("shrink-0 font-semibold uppercase", LEVEL_TEXT_CLASS[row.level])}>
+                  {row.level}
+                </span>
+                <span className="shrink-0 font-semibold uppercase text-fg-muted">
                   {row.context || row.source}
                 </span>
                 {typeof row.status === "number" && (
@@ -233,7 +234,7 @@ export function ServerLogsView() {
                 )}
                 <span className="min-w-0 flex-1 truncate text-fg">{row.message}</span>
                 {row.userId && (
-                  <span className="shrink-0 rounded-pill bg-lav px-2 py-0.5 text-[10px] text-brand">
+                  <span className="shrink-0 font-semibold text-brand">
                     {row.userName || `user:${row.userId.slice(0, 8)}`}
                   </span>
                 )}

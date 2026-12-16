@@ -6,7 +6,6 @@ import { ChevronRight } from "lucide-react";
 import { DonutChart } from "@/components/charts/donut-chart";
 import { LineChart, type SeriesColors } from "@/components/charts/line-chart";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Panel, Skeleton } from "@/components/ui/card";
 import { Drawer } from "@/components/ui/drawer";
@@ -117,10 +116,17 @@ function OverviewContent({ data }: { data: Overview }) {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <Badge
-                            label={flag.severity.toUpperCase()}
-                            tone={flag.severity === "critical" ? "danger" : flag.severity === "warning" ? "pending" : "neutral"}
-                          />
+                          <span
+                            className={`shrink-0 text-caption font-semibold uppercase ${
+                              flag.severity === "critical"
+                                ? "text-danger"
+                                : flag.severity === "warning"
+                                  ? "text-pending"
+                                  : "text-fg-muted"
+                            }`}
+                          >
+                            {flag.severity}
+                          </span>
                           <span className="truncate text-ui font-medium text-fg">{flag.title}</span>
                         </div>
                         <p className="mt-0.5 truncate text-caption text-fg-muted">
@@ -170,10 +176,17 @@ function OverviewContent({ data }: { data: Overview }) {
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <Badge
-                          label={flag.severity.toUpperCase()}
-                          tone={flag.severity === "critical" ? "danger" : flag.severity === "warning" ? "pending" : "neutral"}
-                        />
+                        <span
+                          className={`shrink-0 text-caption font-semibold uppercase ${
+                            flag.severity === "critical"
+                              ? "text-danger"
+                              : flag.severity === "warning"
+                                ? "text-pending"
+                                : "text-fg-muted"
+                          }`}
+                        >
+                          {flag.severity}
+                        </span>
                         <span className="truncate text-ui font-medium text-fg">{flag.title}</span>
                       </div>
                       <p className="mt-0.5 truncate text-caption text-fg-muted">

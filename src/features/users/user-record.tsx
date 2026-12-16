@@ -7,7 +7,6 @@ import { PageContent } from "@/components/layout/page-header";
 import { BackButton, CardGrid, PersonHeader, ReadOnlyBanner, RecordStatus, useDetailCrumb } from "@/components/record/record";
 import { useCan, useCurrentAdmin } from "@/components/session/session-provider";
 import { ActionDialog } from "@/components/ui/action-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Drawer } from "@/components/ui/drawer";
@@ -29,6 +28,19 @@ const ASSIGNABLE_STAFF_ROLES: AdminRole[] = [
   "dispute_arbitrator",
   "support_agent",
 ];
+
+function kycOutcomeText(outcome: string): { label: string; className: string } {
+  switch (outcome) {
+    case "PASSED":
+      return { label: "Passed", className: "text-success" };
+    case "FAILED":
+      return { label: "Failed", className: "text-danger" };
+    case "ACTION_REQUIRED":
+      return { label: "Under review", className: "text-pending" };
+    default:
+      return { label: "Pending", className: "text-pending" };
+  }
+}
 
 export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -168,7 +180,9 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
               <p className="py-3 text-ui text-fg-muted">No KYC checks submitted yet.</p>
             ) : (
               <div>
-                {user.verifications.slice(0, 5).map((v) => (
+                {user.verifications.slice(0, 5).map((v) => {
+                  const status = kycOutcomeText(v.outcome);
+                  return (
                   <Link
                     key={v.id}
                     href={`/identity-checks/${v.id}`}
@@ -182,12 +196,12 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                         {v.failureReason || formatDateTime(v.createdAt)}
                       </p>
                     </div>
-                    <Badge
-                      label={v.outcome}
-                      tone={v.outcome === "PASSED" ? "success" : v.outcome === "FAILED" ? "danger" : "pending"}
-                    />
+                    <span className={`shrink-0 text-body-sm font-semibold ${status.className}`}>
+                      {status.label}
+                    </span>
                   </Link>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -225,10 +239,15 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                         Last active {formatDateTime(s.lastActiveAt)}
                       </p>
                     </div>
-                    <Badge
-                      label={s.isRevoked ? "Revoked" : "Active"}
-                      tone={s.isRevoked ? "neutral" : "success"}
-                    />
+                    <span
+                      className={
+                        s.isRevoked
+                          ? "shrink-0 text-body-sm font-semibold text-fg-muted"
+                          : "shrink-0 text-body-sm font-semibold text-success"
+                      }
+                    >
+                      {s.isRevoked ? "Revoked" : "Active"}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -247,7 +266,9 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
             <div className="rounded-card bg-muted px-5 py-2">
               {user.verifications
                 .slice((drawerPage - 1) * 10, drawerPage * 10)
-                .map((v) => (
+                .map((v) => {
+                  const status = kycOutcomeText(v.outcome);
+                  return (
                   <Link
                     key={v.id}
                     href={`/identity-checks/${v.id}`}
@@ -262,12 +283,12 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                         {v.failureReason || formatDateTime(v.createdAt)}
                       </p>
                     </div>
-                    <Badge
-                      label={v.outcome}
-                      tone={v.outcome === "PASSED" ? "success" : v.outcome === "FAILED" ? "danger" : "pending"}
-                    />
+                    <span className={`shrink-0 text-body-sm font-semibold ${status.className}`}>
+                      {status.label}
+                    </span>
                   </Link>
-                ))}
+                  );
+                })}
             </div>
             <Pagination
               page={drawerPage}
@@ -295,10 +316,15 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                         Last active {formatDateTime(s.lastActiveAt)}
                       </p>
                     </div>
-                    <Badge
-                      label={s.isRevoked ? "Revoked" : "Active"}
-                      tone={s.isRevoked ? "neutral" : "success"}
-                    />
+                    <span
+                      className={
+                        s.isRevoked
+                          ? "shrink-0 text-body-sm font-semibold text-fg-muted"
+                          : "shrink-0 text-body-sm font-semibold text-success"
+                      }
+                    >
+                      {s.isRevoked ? "Revoked" : "Active"}
+                    </span>
                   </div>
                 ))}
             </div>
