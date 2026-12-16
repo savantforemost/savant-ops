@@ -45,10 +45,32 @@ function buildUrl(path: string, query?: Query) {
   return url.toString();
 }
 
+const GET_CACHE_TTL_MS = 15_000;
+const NO_CACHE_PATHS = new Set(["/admin/server-logs", "/admin/notifications"]);
+const getCache = new Map<string, { data: unknown; expiresAt: number }>();
+
+/** Clear all cached GET responses (called automatically on mutations and env switches). */
+export function clearHttpCache() {
+  getCache.clear();
+}
+
 export async function http<T>(path: string, { query, body, headers, ...init }: RequestOptions = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const url = buildUrl(path, query);
   const token = getAuthToken();
-  const res = await fetch(buildUrl(path, query), {
+
+  if (method === "GET" && !NO_CACHE_PATHS.has(path)) {
+    const cached = getCache.get(`${url}::${token ?? ""}`);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+  } else if (method !== "GET") {
+    getCache.clear();
+  }
+
+  const res = await fetch(url, {
     ...init,
+    method,
     headers: {
       Accept: "application/json",
       ...(body !== undefined && { "Content-Type": "application/json" }),
@@ -63,6 +85,7 @@ export async function http<T>(path: string, { query, body, headers, ...init }: R
 
   if (!res.ok) {
     if (res.status === 401 && token && path !== "/auth/sign-in") {
+      getCache.clear();
       onUnauthorized?.();
     }
     const message =
@@ -73,10 +96,19 @@ export async function http<T>(path: string, { query, body, headers, ...init }: R
   }
 
   // Unwrap savantbackend's global `{ success: true, data: ... }` envelope automatically.
-  if (raw && typeof raw === "object" && "success" in raw && "data" in raw) {
-    return (raw as { data: T }).data;
+  const unwrapped =
+    raw && typeof raw === "object" && "success" in raw && "data" in raw
+      ? (raw as { data: T }).data
+      : (raw as T);
+
+  if (method === "GET" && !NO_CACHE_PATHS.has(path)) {
+    getCache.set(`${url}::${token ?? ""}`, {
+      data: unwrapped,
+      expiresAt: Date.now() + GET_CACHE_TTL_MS,
+    });
   }
-  return raw as T;
+
+  return unwrapped;
 }
 
 function safeJson(text: string): unknown {

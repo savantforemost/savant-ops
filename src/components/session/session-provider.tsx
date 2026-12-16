@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, use, useEffect, type ReactNode } from "react";
-import { useApi } from "@/hooks/use-api";
+import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { api, type CurrentAdmin } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/api/config";
+import { clearHttpCache } from "@/lib/api/http";
 import { can, type Permission } from "@/lib/permissions";
 import { useDataStore } from "@/stores/data-store";
 import { useSessionStore } from "@/stores/session-store";
@@ -13,7 +13,7 @@ const SessionContext = createContext<CurrentAdmin | null>(null);
 
 /**
  * Loads the signed-in administrator (GET /users/me in live mode, or mock role in mock mode).
- * Renders the AdminLogin screen automatically when live mode has no token for the active env.
+ * Only re-verifies when apiEnv or token changes — never unmounts the shell on ordinary data mutations.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const mockRole = useSessionStore((s) => s.mockRole);
@@ -23,48 +23,71 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useSessionStore((s) => s.signOut);
   const invalidate = useDataStore((s) => s.invalidate);
 
+  const [admin, setAdmin] = useState<CurrentAdmin | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [authError, setAuthError] = useState<Error | null>(null);
+
   useEffect(() => {
     void useSessionStore.persist.rehydrate();
   }, []);
 
-  // Whenever the admin switches Staging <-> Production, invalidate all mounted queries.
+  // Whenever the admin switches Staging <-> Production or token changes, clear cache and refresh queries.
   useEffect(() => {
-    if (hydrated) invalidate();
+    if (hydrated) {
+      clearHttpCache();
+      invalidate();
+    }
   }, [apiEnv, token, hydrated, invalidate]);
 
-  const shouldFetch = USE_MOCKS || (hydrated && !!token);
-  const { data, error, isLoading } = useApi(
-    () => (shouldFetch ? api.session.getCurrentAdmin() : Promise.resolve(null)),
-    [mockRole, apiEnv, token, shouldFetch],
-  );
-
-  // If the stored token is expired, revoked, or belongs to a non-admin account, wipe it immediately.
   useEffect(() => {
-    if (!USE_MOCKS && hydrated && token && error) {
-      signOut();
+    let cancelled = false;
+    if (!USE_MOCKS && (!hydrated || !token)) {
+      setAdmin(null);
+      setAuthError(null);
+      setVerifying(false);
+      return;
     }
-  }, [hydrated, token, error, signOut]);
+
+    setVerifying(true);
+    setAuthError(null);
+    api.session.getCurrentAdmin().then(
+      (profile) => {
+        if (!cancelled) {
+          setAdmin(profile);
+          setVerifying(false);
+        }
+      },
+      (err: Error) => {
+        if (!cancelled) {
+          setAdmin(null);
+          setAuthError(err);
+          setVerifying(false);
+          if (!USE_MOCKS && token) signOut();
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [mockRole, apiEnv, token, hydrated, signOut]);
 
   if (!USE_MOCKS) {
-    // Wait for store hydration before rendering anything — prevents any shell flash.
     if (!hydrated) {
       return <div className="min-h-dvh bg-canvas" />;
     }
-    // No token or verification failed (expired / non-admin) -> strictly render login only.
-    if (!token || error) {
+    if (!token || authError) {
       return <AdminLogin />;
     }
-    // Never mount the admin layout until /users/me has confirmed valid administrator roles.
-    if (isLoading || !data || data.roles.length === 0) {
+    if (!admin || admin.roles.length === 0) {
       return (
         <div className="flex min-h-dvh items-center justify-center bg-canvas text-ui text-fg-muted">
-          Verifying administrator session…
+          {verifying ? "Verifying administrator session…" : "Loading workspace…"}
         </div>
       );
     }
   }
 
-  return <SessionContext value={data ?? null}>{children}</SessionContext>;
+  return <SessionContext value={admin}>{children}</SessionContext>;
 }
 
 /** `null` while the session is loading; treat as no permissions. */
