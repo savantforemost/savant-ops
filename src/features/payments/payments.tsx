@@ -198,9 +198,9 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
         </>
       )}
       footer={(t) => (
-        <div className="rounded-card border border-border bg-surface p-6">
-          <h2 className="text-title font-medium text-fg">Double-entry ledger</h2>
-          <p className="mt-1 text-body-sm text-fg-muted">
+        <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
+          <h2 className="mb-1 text-h4 font-normal text-fg">Double-entry ledger</h2>
+          <p className="text-body-sm text-fg-muted">
             Immutable append-only debits and credits recorded for this escrow account.
           </p>
           {!t.ledgerEntries || t.ledgerEntries.length === 0 ? (
@@ -234,7 +234,7 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
               </table>
             </div>
           )}
-        </div>
+        </section>
       )}
     />
   );
