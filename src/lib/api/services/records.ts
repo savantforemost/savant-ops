@@ -91,7 +91,11 @@ export const identityChecks = {
       endpoints.identityChecks,
       { query: { page, limit: pageSize, outcome } },
     );
-    const items = res.verifications.map(mapKyc);
+    let items = res.verifications.map(mapKyc);
+    if (params.result?.length) items = items.filter((c) => inList(params.result, c.result));
+    if (params.method?.length) items = items.filter((c) => inList(params.method, c.method));
+    if (params.providerStatus?.length) items = items.filter((c) => inList(params.providerStatus, c.providerStatus));
+    if (params.search?.trim()) items = items.filter((c) => matches(params.search, c.subjectName, c.id, c.subjectId, c.identifier));
     return { items, total: items.length, page: res.page, pageSize: res.limit };
   },
   async get(id: string): Promise<IdentityCheck> {
@@ -189,7 +193,9 @@ export const jobs = {
     );
     let items = res.items.map(mapJob);
     if (params.status?.length) items = items.filter((j) => inList(params.status, j.status));
-    return { items, total: res.total, page: res.page, pageSize: res.limit };
+    if (params.bookingType?.length) items = items.filter((j) => inList(params.bookingType, j.bookingType));
+    const filtered = Boolean(params.status?.length || params.bookingType?.length);
+    return { items, total: filtered ? items.length : res.total, page: res.page, pageSize: res.limit };
   },
   async get(id: string): Promise<Job> {
     if (USE_MOCKS) {
@@ -395,7 +401,11 @@ export const transactions = {
       endpoints.transactions,
       { query: { page, limit: pageSize, search: params.search } },
     );
-    return { items: res.items.map(mapTransaction), total: res.total, page: res.page, pageSize: res.limit };
+    let items = res.items.map(mapTransaction);
+    if (params.status?.length) items = items.filter((t) => inList(params.status, t.status));
+    if (params.type?.length) items = items.filter((t) => inList(params.type, t.type));
+    const filtered = Boolean(params.status?.length || params.type?.length);
+    return { items, total: filtered ? items.length : res.total, page: res.page, pageSize: res.limit };
   },
   async get(id: string): Promise<Transaction> {
     if (USE_MOCKS) {
@@ -561,10 +571,12 @@ function mapAudit(e: BackendAuditLog): AuditEvent {
     actor: { name: e.actorId ? `Staff ${e.actorId.slice(0, 8)}` : "System", role: "super_admin" },
     target: { id: e.targetId, label: `${e.targetType} · ${e.targetId.slice(0, 8)}` },
     result: "success",
-    changes: Object.entries(e.details ?? {}).map(([label, value]) => ({
-      label,
-      value: typeof value === "string" ? value : JSON.stringify(value),
-    })),
+    changes: Object.entries(e.details ?? {})
+      .filter(([label]) => label !== "reason")
+      .map(([label, value]) => ({
+        label,
+        value: typeof value === "string" ? value : JSON.stringify(value),
+      })),
     reason: typeof e.details?.reason === "string" ? e.details.reason : null,
     at: e.createdAt,
   };
@@ -589,10 +601,14 @@ export const auditEvents = {
     const pageSize = params.pageSize ?? 20;
     const res = await http<{ data?: BackendAuditLog[]; items?: BackendAuditLog[]; logs?: BackendAuditLog[]; total?: number }>(
       endpoints.auditEvents,
-      { query: { page, limit: pageSize, action: params.search } },
+      { query: { page, limit: pageSize, search: params.search } },
     );
     const rows = res.data ?? res.items ?? res.logs ?? [];
-    return { items: rows.map(mapAudit), total: res.total ?? rows.length, page, pageSize };
+    let items = rows.map(mapAudit);
+    if (params.category?.length) items = items.filter((e) => inList(params.category, e.category));
+    if (params.result?.length) items = items.filter((e) => inList(params.result, e.result));
+    const filtered = Boolean(params.category?.length || params.result?.length);
+    return { items, total: filtered ? items.length : (res.total ?? rows.length), page, pageSize };
   },
   async get(id: string): Promise<AuditEvent> {
     if (USE_MOCKS) {
