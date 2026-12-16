@@ -65,7 +65,11 @@ export const useSessionStore = create<SessionState>()(
       onRehydrateStorage: () => (state) => {
         if (state) {
           applyMockRole(state.mockRole);
-          setActiveEnv(state.apiEnv);
+          // If completely signed out, always reset to DEFAULT_API_ENV so a user cannot get stuck
+          // on a previously selected environment now that the switcher lives inside the app.
+          const hasAnyToken = Boolean(state.tokens.staging || state.tokens.production);
+          const env = hasAnyToken ? state.apiEnv : DEFAULT_API_ENV;
+          state.setApiEnv(env);
           state.setHydrated(true);
         }
       },
