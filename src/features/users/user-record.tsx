@@ -130,7 +130,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
               [
                 "Live server logs",
                 canManageRoles ? (
-                  <Link href={`/server-logs?search=${encodeURIComponent(user.id)}`} className="text-brand hover:underline">
+                  <Link href={`/server-logs?userId=${encodeURIComponent(user.id)}`} className="text-brand hover:underline">
                     Trace requests →
                   </Link>
                 ) : (

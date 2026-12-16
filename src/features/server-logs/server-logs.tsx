@@ -34,6 +34,7 @@ export function ServerLogsView() {
   const searchParams = useSearchParams();
   const [level, setLevel] = useState<ServerLogLevel | "all">("all");
   const [source, setSource] = useState<ServerLogSource | "all">("all");
+  const [userIdFilter, setUserIdFilter] = useState(() => searchParams.get("userId") ?? "");
   const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
   const [pollMs, setPollMs] = useState<number>(5000);
   const [loading, setLoading] = useState(false);
@@ -52,6 +53,7 @@ export function ServerLogsView() {
       const res = await api.serverLogs.list({
         level: level === "all" ? undefined : level,
         source: source === "all" ? undefined : source,
+        userId: userIdFilter || undefined,
         search,
         limit: 150,
       });
@@ -64,7 +66,7 @@ export function ServerLogsView() {
     } finally {
       setLoading(false);
     }
-  }, [level, source, search]);
+  }, [level, source, userIdFilter, search]);
 
   useEffect(() => {
     void load();
@@ -173,6 +175,22 @@ export function ServerLogsView() {
           />
         </div>
       </div>
+
+      {userIdFilter && (
+        <div className="flex items-center gap-2 text-caption">
+          <span className="inline-flex items-center gap-2 rounded-pill bg-lav px-3 py-1 font-medium text-brand">
+            Requests by user: {userIdFilter.slice(0, 8)}…
+            <button
+              type="button"
+              onClick={() => setUserIdFilter("")}
+              className="hover:underline"
+              aria-label="Clear user filter"
+            >
+              ✕
+            </button>
+          </span>
+        </div>
+      )}
 
       {error ? (
         <ErrorState error={error} onRetry={() => void load()} />

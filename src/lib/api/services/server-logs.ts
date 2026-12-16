@@ -37,6 +37,7 @@ export interface ServerLogsResponse {
 export async function list(params: {
   level?: ServerLogLevel;
   source?: ServerLogSource;
+  userId?: string;
   search?: string;
   limit?: number;
 } = {}): Promise<ServerLogsResponse> {
@@ -47,6 +48,7 @@ export async function list(params: {
     query: {
       level: params.level,
       source: params.source,
+      userId: params.userId?.trim() || undefined,
       search: params.search?.trim() || undefined,
       limit: params.limit ?? 150,
     },
