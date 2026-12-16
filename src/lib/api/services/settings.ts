@@ -84,7 +84,16 @@ export async function updateCountryPricingSettings(
 export async function listAdministrators(): Promise<Administrator[]> {
   if (USE_MOCKS) return delay(db.administrators);
   const res = await http<{
-    users: Array<{ id: string; fullName: string; email: string | null; role: string; roles?: string[]; createdAt: string }>;
+    users: Array<{
+      id: string;
+      fullName: string;
+      email: string | null;
+      role: string;
+      roles?: string[];
+      isSuspended?: boolean;
+      lastActiveAt?: string | null;
+      createdAt: string;
+    }>;
   }>(endpoints.administrators, { query: { page: 1, limit: 100 } });
 
   return res.users
@@ -99,7 +108,7 @@ export async function listAdministrators(): Promise<Administrator[]> {
         role: primary,
         roles: assigned.length > 0 ? assigned : [primary],
         status: "active",
-        lastActiveAt: u.createdAt,
+        lastActiveAt: u.lastActiveAt ?? null,
         twoFactorEnabled: true,
       };
     });
