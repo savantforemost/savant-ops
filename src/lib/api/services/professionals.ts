@@ -6,6 +6,7 @@ import { mockCurrentAdmin } from "../mock/session";
 import { delay, fail, inList, matches, notFound, nowIso, paginate } from "../mock/utils";
 import type { CountryPricingSettings, ListProfessionalsParams, Paginated, Professional } from "../types";
 import { listPricingSettings } from "./settings";
+import { getUser } from "./users";
 
 interface BackendProSummary {
   id: string;
@@ -88,7 +89,12 @@ function mapProSummary(p: BackendProSummary, pricingMap: Map<string, CountryPric
   };
 }
 
-function mapProDetail(p: BackendProDetail, pricingMap: Map<string, CountryPricingSettings>): Professional {
+function mapProDetail(
+  p: BackendProDetail,
+  pricingMap: Map<string, CountryPricingSettings>,
+  userIdentityVerified?: boolean,
+  latestKycId?: string | null,
+): Professional {
   const isVerified = p.status === "VERIFIED";
   const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
   const primaryService = p.services?.[0]?.serviceName ?? "—";
@@ -103,10 +109,11 @@ function mapProDetail(p: BackendProDetail, pricingMap: Map<string, CountryPricin
     status: isVerified ? "verified" : "draft",
     tier,
     isOnline: Boolean(p.isOnline),
+    latestKycId: latestKycId ?? null,
     checklist: {
       tradeService: (p.services?.length ?? 0) > 0,
       serviceArea: Boolean(p.location),
-      identityCheck: isVerified,
+      identityCheck: Boolean(userIdentityVerified || isVerified),
       payoutAccount: Boolean(p.accountNumberMasked),
     },
     commission: commissionPercentFor(p.country, p.isSavantCertified, pricingMap),
@@ -163,7 +170,10 @@ export async function getProfessional(id: string): Promise<Professional> {
     http<BackendProDetail>(endpoints.professional(id)),
     loadPricingMap(),
   ]);
-  return mapProDetail(detail, pricingMap);
+  const user = await getUser(detail.userId).catch(() => null);
+  const userIdentityVerified = user?.identityStatus === "verified";
+  const latestKycId = user?.verifications?.[0]?.id ?? null;
+  return mapProDetail(detail, pricingMap, userIdentityVerified, latestKycId);
 }
 
 /** SUPER_ADMIN only; the professional must already be VERIFIED. */

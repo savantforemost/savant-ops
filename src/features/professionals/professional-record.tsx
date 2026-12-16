@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { use, useState } from "react";
 import { PageContent } from "@/components/layout/page-header";
 import { BackButton, CardGrid, PersonHeader, RecordStatus, useDetailCrumb } from "@/components/record/record";
@@ -18,6 +19,9 @@ import { canBeCertified, checklistDone, checklistTotal, readiness, serviceArea }
 export function ProfessionalRecord({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const canCertify = useCan("certification.manage");
+  const canManagePricing = useCan("pricing.manage");
+  const canManageCatalog = useCan("catalog.manage");
+  const canReviewKyc = useCan("kyc.review");
   const [dialog, setDialog] = useState<"grant" | "revoke" | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
   const { data: pro, error, refetch } = useApi(() => api.professionals.getProfessional(id), [id]);
@@ -65,12 +69,36 @@ export function ProfessionalRecord({ params }: { params: Promise<{ id: string }>
         <KeyValueCard
           title="Professional profile"
           rows={[
-            ["Service", pro.service],
+            [
+              "User account",
+              <Link key="user" href={`/users/${pro.userId}`} className="text-brand hover:underline">
+                View user →
+              </Link>,
+            ],
+            [
+              "Service",
+              canManageCatalog && pro.service !== "—" ? (
+                <Link key="svc" href="/service-catalogue" className="text-brand hover:underline">
+                  {pro.service}
+                </Link>
+              ) : (
+                pro.service
+              ),
+            ],
             ["Service area", serviceArea(pro)],
             ["Status", pro.status.toUpperCase()],
             ["Availability", pro.isOnline ? "Online" : "Offline"],
             ["Tier", proTier[pro.tier].label],
-            ["Commission", `${pro.commission}%`],
+            [
+              "Commission",
+              canManagePricing ? (
+                <Link key="comm" href="/settings" className="text-brand hover:underline">
+                  {pro.commission}% →
+                </Link>
+              ) : (
+                `${pro.commission}%`
+              ),
+            ],
           ]}
         />
         {certified && pro.certification ? (
@@ -84,7 +112,7 @@ export function ProfessionalRecord({ params }: { params: Promise<{ id: string }>
             ]}
           />
         ) : (
-          <Checklist pro={pro} />
+          <Checklist pro={pro} canReviewKyc={canReviewKyc} />
         )}
       </CardGrid>
 
@@ -97,7 +125,7 @@ export function ProfessionalRecord({ params }: { params: Promise<{ id: string }>
   );
 }
 
-function Checklist({ pro }: { pro: Professional }) {
+function Checklist({ pro, canReviewKyc }: { pro: Professional; canReviewKyc: boolean }) {
   const state = (done: boolean) => (done ? "Complete" : "Incomplete");
   return (
     <KeyValueCard
@@ -105,7 +133,15 @@ function Checklist({ pro }: { pro: Professional }) {
       rows={[
         ["Trade service", state(pro.checklist.tradeService)],
         ["Service area", state(pro.checklist.serviceArea)],
-        ["Identity check", state(pro.checklist.identityCheck)],
+        ["Identity check", pro.latestKycId && canReviewKyc ? (
+          <Link key="kyc" href={`/identity-checks/${pro.latestKycId}`} className="text-brand hover:underline">
+            {state(pro.checklist.identityCheck)} · Inspect →
+          </Link>
+        ) : (
+          <Link key="kyc-u" href={`/users/${pro.userId}`} className="text-brand hover:underline">
+            {state(pro.checklist.identityCheck)} →
+          </Link>
+        )],
         ["Payout account", state(pro.checklist.payoutAccount)],
         ["Readiness", `${checklistDone(pro)} of ${checklistTotal(pro)} complete`],
       ]}

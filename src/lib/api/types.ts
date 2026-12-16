@@ -137,6 +137,7 @@ export interface Professional {
   status: ProfessionalStatus;
   tier: ProfessionalTier;
   isOnline?: boolean;
+  latestKycId?: ID | null;
   checklist: GoLiveChecklist;
   /** Commission percentage, e.g. 15 or 20. */
   commission: number;
