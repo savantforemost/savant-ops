@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCircle2, RefreshCw } from "lucide-react";
+import { Bell, CheckCheck, CheckCircle2, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import type { OpsNotificationItem, OpsNotificationsResponse } from "@/lib/api/services/notifications";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
+import { useDataStore } from "@/stores/data-store";
 import { useSessionStore } from "@/stores/session-store";
 
 const CATEGORY_LABEL: Record<OpsNotificationItem["category"], string> = {
@@ -23,13 +24,44 @@ const SEVERITY_DOT: Record<OpsNotificationItem["severity"], string> = {
   info: "bg-brand",
 };
 
+function seenStorageKey(env: string) {
+  return `savant-ops-seen-notifications:${env}`;
+}
+
+function readSeenIds(env: string): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(seenStorageKey(env));
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === "string")) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function writeSeenIds(env: string, ids: Set<string>) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(seenStorageKey(env), JSON.stringify(Array.from(ids).slice(-200)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function NotificationsBell() {
   const router = useRouter();
   const apiEnv = useSessionStore((s) => s.apiEnv);
+  const dataVersion = useDataStore((s) => s.version);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<OpsNotificationsResponse | null>(null);
+  const [seenIds, setSeenIds] = useState<Set<string>>(() => readSeenIds(apiEnv));
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSeenIds(readSeenIds(apiEnv));
+  }, [apiEnv]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,7 +81,7 @@ export function NotificationsBell() {
       void load();
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [load, apiEnv]);
+  }, [load, apiEnv, dataVersion]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,9 +101,21 @@ export function NotificationsBell() {
     };
   }, [open]);
 
+  const items = useMemo(() => data?.items ?? [], [data]);
   const total = data?.total ?? 0;
-  const criticalCount = data?.criticalCount ?? 0;
-  const items = data?.items ?? [];
+  const unseenItems = useMemo(() => items.filter((i) => !seenIds.has(i.id)), [items, seenIds]);
+  const unseenCount = unseenItems.length;
+  const unseenCritical = unseenItems.some((i) => i.severity === "critical");
+
+  function markSeen(ids: string[]) {
+    if (ids.length === 0) return;
+    setSeenIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      writeSeenIds(apiEnv, next);
+      return next;
+    });
+  }
 
   function handleToggle() {
     const next = !open;
@@ -80,8 +124,13 @@ export function NotificationsBell() {
   }
 
   function handleSelect(item: OpsNotificationItem) {
+    markSeen([item.id]);
     setOpen(false);
     router.push(item.actionHref);
+  }
+
+  function handleMarkAllSeen() {
+    markSeen(items.map((i) => i.id));
   }
 
   return (
@@ -89,20 +138,20 @@ export function NotificationsBell() {
       <button
         type="button"
         onClick={handleToggle}
-        aria-label={total > 0 ? `Notifications (${total} actionable)` : "Notifications"}
+        aria-label={unseenCount > 0 ? `Notifications (${unseenCount} unread)` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="dialog"
         className="relative flex size-7.5 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg"
       >
         <Bell className="size-4.5" strokeWidth={1.75} aria-hidden />
-        {total > 0 && (
+        {unseenCount > 0 && (
           <span
             className={cn(
               "absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill px-1 text-[10px] font-semibold text-white",
-              criticalCount > 0 ? "bg-danger" : "bg-brand",
+              unseenCritical ? "bg-danger" : "bg-brand",
             )}
           >
-            {total > 99 ? "99+" : total}
+            {unseenCount > 99 ? "99+" : unseenCount}
           </span>
         )}
       </button>
@@ -119,18 +168,31 @@ export function NotificationsBell() {
               <p className="text-caption text-fg-muted">
                 {total === 0
                   ? "All clear for your assigned roles"
-                  : `${total} item${total === 1 ? "" : "s"} need attention${criticalCount > 0 ? ` · ${criticalCount} critical` : ""}`}
+                  : `${total} ${total === 1 ? "item needs" : "items need"} attention${unseenCount > 0 ? ` · ${unseenCount} unread` : " · all read"}`}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void load()}
-              disabled={loading}
-              aria-label="Refresh notifications"
-              className="flex size-7 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg disabled:opacity-50"
-            >
-              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} aria-hidden />
-            </button>
+            <div className="flex items-center gap-1">
+              {unseenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllSeen}
+                  title="Mark all as read"
+                  aria-label="Mark all as read"
+                  className="flex size-7 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg"
+                >
+                  <CheckCheck className="size-3.5" aria-hidden />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void load()}
+                disabled={loading}
+                aria-label="Refresh notifications"
+                className="flex size-7 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg disabled:opacity-50"
+              >
+                <RefreshCw className={cn("size-3.5", loading && "animate-spin")} aria-hidden />
+              </button>
+            </div>
           </div>
 
           <div className="max-h-96 overflow-y-auto divide-y divide-border">
@@ -143,29 +205,40 @@ export function NotificationsBell() {
                 </p>
               </div>
             ) : (
-              items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelect(item)}
-                  className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/70"
-                >
-                  <span
-                    className={cn("mt-1.5 size-2 shrink-0 rounded-pill", SEVERITY_DOT[item.severity])}
-                    aria-hidden
-                  />
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-ui font-medium text-fg">{item.title}</span>
-                      <span className="shrink-0 rounded-pill bg-muted px-2 py-0.5 text-[10px] font-medium text-fg-muted">
-                        {CATEGORY_LABEL[item.category]}
-                      </span>
+              items.map((item) => {
+                const isSeen = seenIds.has(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item)}
+                    className={cn(
+                      "flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/70",
+                      isSeen && "opacity-65",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "mt-1.5 size-2 shrink-0 rounded-pill",
+                        isSeen ? "bg-border" : SEVERITY_DOT[item.severity],
+                      )}
+                      aria-hidden
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={cn("truncate text-ui text-fg", isSeen ? "font-normal" : "font-semibold")}>
+                          {item.title}
+                        </span>
+                        <span className="shrink-0 rounded-pill bg-muted px-2 py-0.5 text-[10px] font-medium text-fg-muted">
+                          {CATEGORY_LABEL[item.category]}
+                        </span>
+                      </div>
+                      <p className="line-clamp-2 text-caption text-fg-muted">{item.message}</p>
+                      <p className="text-[11px] text-fg-muted/80">{formatDateTime(item.createdAt)}</p>
                     </div>
-                    <p className="line-clamp-2 text-caption text-fg-muted">{item.message}</p>
-                    <p className="text-[11px] text-fg-muted/80">{formatDateTime(item.createdAt)}</p>
-                  </div>
-                </button>
-              ))
+                  </button>
+                );
+              })
             )}
           </div>
         </div>
