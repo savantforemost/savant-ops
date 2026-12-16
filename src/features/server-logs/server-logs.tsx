@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { api } from "@/lib/api";
 import type { ServerLogEntry, ServerLogLevel, ServerLogSource } from "@/lib/api/services/server-logs";
 import { cn } from "@/lib/cn";
@@ -31,7 +32,7 @@ export function ServerLogsView() {
   const [search, setSearch] = useState("");
   const [pollMs, setPollMs] = useState<number>(5000);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [items, setItems] = useState<ServerLogEntry[]>([]);
   const [totalBuffered, setTotalBuffered] = useState(0);
   const [lastFetchMs, setLastFetchMs] = useState<number | null>(null);
@@ -54,7 +55,7 @@ export function ServerLogsView() {
       setLastFetchMs(Math.round(performance.now() - started));
       setLastUpdated(new Date().toLocaleTimeString());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load server logs.");
+      setError(err instanceof Error ? err : new Error("Could not load server logs."));
     } finally {
       setLoading(false);
     }
@@ -168,12 +169,9 @@ export function ServerLogsView() {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-card border border-danger/30 bg-danger-bg px-4 py-3 text-ui text-danger">
-          {error}
-        </div>
-      )}
-
+      {error ? (
+        <ErrorState error={error} onRetry={() => void load()} />
+      ) : (
       <div className="overflow-hidden rounded-card border border-border bg-surface">
         {items.length === 0 ? (
           <div className="px-6 py-12 text-center text-body-sm text-fg-muted">
@@ -236,6 +234,7 @@ export function ServerLogsView() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
