@@ -566,11 +566,11 @@ export const auditEvents = {
     }
     const page = params.page ?? 1;
     const pageSize = params.pageSize ?? 20;
-    const res = await http<{ items?: BackendAuditLog[]; logs?: BackendAuditLog[]; total?: number }>(
+    const res = await http<{ data?: BackendAuditLog[]; items?: BackendAuditLog[]; logs?: BackendAuditLog[]; total?: number }>(
       endpoints.auditEvents,
       { query: { page, limit: pageSize, action: params.search } },
     );
-    const rows = res.items ?? res.logs ?? [];
+    const rows = res.data ?? res.items ?? res.logs ?? [];
     return { items: rows.map(mapAudit), total: res.total ?? rows.length, page, pageSize };
   },
   async get(id: string): Promise<AuditEvent> {
