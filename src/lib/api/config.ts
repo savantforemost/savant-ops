@@ -47,6 +47,7 @@ export const endpoints = {
   search: "/admin/search",
 
   overview: "/admin/overview",
+  notifications: "/admin/notifications",
   recentRequests: "/admin/jobs",
 
   users: "/admin/users",

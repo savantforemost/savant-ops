@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PaymentsView } from "@/features/payments/payments";
 
 export const metadata: Metadata = { title: "Payments" };
 
 export default function Page() {
-  return <PaymentsView />;
+  return (
+    <Suspense>
+      <PaymentsView />
+    </Suspense>
+  );
 }

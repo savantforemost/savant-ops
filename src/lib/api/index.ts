@@ -1,3 +1,4 @@
+import * as notifications from "./services/notifications";
 import * as overview from "./services/overview";
 import * as professionals from "./services/professionals";
 import * as records from "./services/records";
@@ -14,6 +15,7 @@ export const api = {
   session,
   search,
   overview,
+  notifications,
   users,
   professionals,
   identityChecks: records.identityChecks,

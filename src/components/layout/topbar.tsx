@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { ChevronRight, LogOut, PanelLeft, Settings } from "lucide-react";
 import { useCurrentAdmin } from "@/components/session/session-provider";
 import { GlobalSearch } from "./global-search";
+import { NotificationsBell } from "./notifications-bell";
 import { findNavItem } from "@/config/navigation";
 import { ENV_API_URLS, USE_MOCKS, type ApiEnv } from "@/lib/api/config";
 import { cn } from "@/lib/cn";
@@ -85,6 +86,7 @@ export function Topbar() {
             })}
           </div>
         )}
+        <NotificationsBell />
         <Link
           href="/settings"
           aria-label="Settings"

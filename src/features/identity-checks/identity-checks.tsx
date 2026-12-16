@@ -91,15 +91,21 @@ export function IdentityCheckRecord({ params }: { params: Promise<{ id: string }
         )}
         footer={(c) => (
           <div className="space-y-4">
-            {canReview && c.result !== "verified" && (
+            {canReview && (
               <div className="flex justify-end">
-                <Button variant="primary" size="lg" onClick={() => setReviewing(c)}>
-                  Review KYC decision
-                </Button>
+                {c.result === "verified" ? (
+                  <Button variant="danger" size="lg" onClick={() => setReviewing(c)}>
+                    Revoke KYC / Force redo
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="lg" onClick={() => setReviewing(c)}>
+                    Review KYC decision
+                  </Button>
+                )}
               </div>
             )}
             <Callout>
-              Sensitive identifiers remain masked. Approving upgrades the user to Tier 1 Verified.
+              Sensitive identifiers remain masked. Approving upgrades the user to Tier 1 Verified; failing or revoking downgrades them to Tier 0 Basic and notifies them to redo KYC.
             </Callout>
           </div>
         )}
@@ -109,9 +115,16 @@ export function IdentityCheckRecord({ params }: { params: Promise<{ id: string }
         <ActionDialog
           open
           onClose={() => setReviewing(null)}
-          title="Compliance KYC review"
-          description={`Record a manual compliance decision for ${reviewing.id}.`}
-          initialValues={{ outcome: "PASSED" as "PASSED" | "FAILED", reviewNotes: "" }}
+          title={reviewing.result === "verified" ? "Revoke verified KYC" : "Compliance KYC review"}
+          description={
+            reviewing.result === "verified"
+              ? `Revoking ${reviewing.id} marks it FAILED, downgrades the user to Tier 0 Basic, and emails them your reason so they can redo KYC.`
+              : `Record a manual compliance decision for ${reviewing.id}.`
+          }
+          initialValues={{
+            outcome: (reviewing.result === "verified" ? "FAILED" : "PASSED") as "PASSED" | "FAILED",
+            reviewNotes: "",
+          }}
           fields={(v, set) => (
             <>
               <Select
@@ -120,13 +133,13 @@ export function IdentityCheckRecord({ params }: { params: Promise<{ id: string }
                 value={v.outcome}
                 options={[
                   { value: "PASSED", label: "Approve (PASSED)", description: "Marks KYC verified and upgrades user to Tier 1." },
-                  { value: "FAILED", label: "Reject (FAILED)", description: "Marks KYC failed so the user can retry." },
+                  { value: "FAILED", label: "Reject / Revoke (FAILED)", description: "Downgrades user to Tier 0 Basic and lets them redo KYC." },
                 ]}
                 onChange={(outcome) => set({ outcome: outcome as "PASSED" | "FAILED" })}
               />
               <TextArea
                 label="Compliance review notes"
-                placeholder="Explain the basis for approving or rejecting this check (min 5 chars)…"
+                placeholder="Explain the basis for approving, rejecting, or revoking this check (min 5 chars)…"
                 value={v.reviewNotes}
                 onChange={(e) => set({ reviewNotes: e.target.value })}
                 required
@@ -134,11 +147,11 @@ export function IdentityCheckRecord({ params }: { params: Promise<{ id: string }
             </>
           )}
           isValid={(v) => v.reviewNotes.trim().length >= 5}
-          confirmLabel="Submit decision"
+          confirmLabel={reviewing.result === "verified" ? "Revoke & notify user" : "Submit decision"}
           submit={(v) => api.identityChecks.review(reviewing.id, v)}
           success={() => ({
             title: "KYC review saved",
-            description: "The verification record and user tier have been updated.",
+            description: "The verification record and user tier have been updated, and the user has been notified.",
           })}
           failureTitle="Could not submit KYC review"
         />
