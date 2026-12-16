@@ -68,7 +68,8 @@ async function loadPricingMap(): Promise<Map<string, CountryPricingSettings>> {
 
 function mapProSummary(p: BackendProSummary, pricingMap: Map<string, CountryPricingSettings>): Professional {
   const isVerified = p.status === "VERIFIED";
-  const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
+  const idOk = Boolean(p.isIdentityVerified) || isVerified;
+  const tier = isVerified && p.isSavantCertified ? "savant_certified" : idOk ? "id_checked" : "draft";
   return {
     id: p.id,
     userId: p.userId,
@@ -100,7 +101,8 @@ function mapProDetail(
   userAvatarUrl?: string,
 ): Professional {
   const isVerified = p.status === "VERIFIED";
-  const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
+  const idOk = Boolean(userIdentityVerified) || isVerified;
+  const tier = isVerified && p.isSavantCertified ? "savant_certified" : idOk ? "id_checked" : "draft";
   const primaryService = p.services?.[0]?.serviceName ?? "—";
   return {
     id: p.id,
