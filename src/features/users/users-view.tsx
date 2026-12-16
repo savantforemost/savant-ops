@@ -30,7 +30,12 @@ const columns: Column<User>[] = [
   { key: "id", header: "Account ID", width: "w-35", cell: (u) => u.id },
   { key: "contact", header: "Contact", width: "w-60", cell: (u) => u.contact },
   { key: "status", header: "Status", width: "w-34.5", cell: (u) => <Badge {...userStatus[u.status]} /> },
-  { key: "location", header: "Location", width: "w-40", cell: (u) => u.location ?? "—" },
+  {
+    key: "location",
+    header: "Location",
+    width: "w-40",
+    cell: (u) => (u.location ? `${u.location} (${u.market})` : u.market || "—"),
+  },
   { key: "joined", header: "Joined", width: "w-42", cell: (u) => formatDate(u.joinedAt) },
 ];
 
