@@ -12,7 +12,7 @@ import { useSessionStore } from "@/stores/session-store";
 export function AdminLogin() {
   const apiEnv = useSessionStore((s) => s.apiEnv);
   const setApiEnv = useSessionStore((s) => s.setApiEnv);
-  const setToken = useSessionStore((s) => s.setToken);
+  const markSignedIn = useSessionStore((s) => s.markSignedIn);
 
   const [email, setEmail] = useState("");
   const [authMethod, setAuthMethod] = useState<"pin" | "password">("pin");
@@ -29,11 +29,11 @@ export function AdminLogin() {
     }
     setSubmitting(true);
     try {
-      const result = await signInAdmin({
+      await signInAdmin({
         email,
         ...(authMethod === "pin" ? { pin: secret } : { password: secret }),
       });
-      setToken(apiEnv, result.accessToken, result.refreshToken);
+      markSignedIn();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not sign in. Please try again.");
     } finally {

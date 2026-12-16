@@ -67,10 +67,9 @@ export async function signInAdmin(input: {
   email: string;
   pin?: string;
   password?: string;
-}): Promise<{ accessToken: string; refreshToken: string | null; admin: CurrentAdmin }> {
+}): Promise<{ admin: CurrentAdmin }> {
   const payload: Record<string, string> = {
     email: input.email.trim().toLowerCase(),
-    deviceFingerprint: "savant-ops-web-console",
   };
   if (input.pin) payload.pin = input.pin.trim();
   if (input.password) payload.password = input.password;
@@ -80,13 +79,8 @@ export async function signInAdmin(input: {
     body: payload,
   });
 
-  if (res.status !== "AUTHENTICATED" || !res.accessToken || !res.user) {
-    throw new ApiError(
-      res.status === "OTP_REQUIRED"
-        ? "This device requires OTP verification. Sign in with PIN or verify this device first."
-        : "Sign-in did not complete. Please check your credentials.",
-      401,
-    );
+  if (res.status !== "AUTHENTICATED" || !res.user) {
+    throw new ApiError("Sign-in did not complete. Please check your credentials.", 401);
   }
 
   const roles = mapBackendRoles(res.user.role, res.user.roles);
@@ -95,8 +89,6 @@ export async function signInAdmin(input: {
   }
 
   return {
-    accessToken: res.accessToken,
-    refreshToken: res.refreshToken ?? null,
     admin: {
       id: res.user.id,
       name: res.user.fullName,
@@ -107,20 +99,11 @@ export async function signInAdmin(input: {
   };
 }
 
-export async function refreshAdminToken(
-  refreshToken: string,
-): Promise<{ accessToken: string; refreshToken: string | null } | null> {
+export async function signOutAdmin(): Promise<void> {
+  if (USE_MOCKS) return;
   try {
-    const res = await http<{ accessToken?: string; refreshToken?: string }>("/auth/refresh", {
-      method: "POST",
-      body: {
-        refreshToken,
-        deviceFingerprint: "savant-ops-web-console",
-      },
-    });
-    if (!res.accessToken) return null;
-    return { accessToken: res.accessToken, refreshToken: res.refreshToken ?? refreshToken };
+    await http("/auth/sign-out", { method: "POST" });
   } catch {
-    return null;
+    // Best-effort cookie clear
   }
 }
