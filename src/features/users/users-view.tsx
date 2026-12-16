@@ -48,7 +48,7 @@ const filters = [
 ];
 
 export function UsersView() {
-  const viewer = useCurrentAdmin()?.role === "viewer";
+  const viewer = useCurrentAdmin()?.role === "support_agent";
   const canCreate = useCan("users.manage");
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);

@@ -1,64 +1,93 @@
 /**
  * API configuration.
  *
- * While the backend is not ready the app runs on in-memory mock data.
- * To switch to the real API, set in `.env.local`:
- *
- *   NEXT_PUBLIC_API_URL=https://api.example.com
- *   NEXT_PUBLIC_USE_MOCKS=false
+ * All URLs come from NEXT_PUBLIC_* environment variables (never hardcoded in components).
+ * Supports runtime switching between Staging and Production with isolated sessions.
  */
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
 
-export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false" || API_BASE_URL === "";
+export type ApiEnv = "staging" | "production";
+
+const cleanUrl = (v?: string) => (v ?? "").trim().replace(/\/$/, "");
+
+export const ENV_API_URLS: Record<ApiEnv, string> = {
+  staging: cleanUrl(process.env.NEXT_PUBLIC_STAGING_API_URL) || cleanUrl(process.env.NEXT_PUBLIC_API_URL),
+  production: cleanUrl(process.env.NEXT_PUBLIC_PROD_API_URL),
+};
+
+export const DEFAULT_API_ENV: ApiEnv =
+  process.env.NEXT_PUBLIC_DEFAULT_ENV === "production" ? "production" : "staging";
+
+let activeEnv: ApiEnv = DEFAULT_API_ENV;
+
+export function getActiveEnv(): ApiEnv {
+  return activeEnv;
+}
+
+export function setActiveEnv(env: ApiEnv) {
+  activeEnv = env;
+}
+
+export function getActiveApiBaseUrl(): string {
+  return ENV_API_URLS[activeEnv] || ENV_API_URLS.staging || ENV_API_URLS.production;
+}
+
+export const API_BASE_URL = getActiveApiBaseUrl();
+
+export const USE_MOCKS =
+  process.env.NEXT_PUBLIC_USE_MOCKS !== "false" || (!ENV_API_URLS.staging && !ENV_API_URLS.production);
 
 const id = (base: string) => (value: string) => `${base}/${encodeURIComponent(value)}`;
 
 /**
- * Every backend route in one place, so aligning with the real API is a
- * one-file change. List endpoints take `page`, `pageSize`, `search` and the
- * filter arrays from types.ts as repeated query parameters
- * (`?status=open&status=expired`).
+ * Backend routes matching savantbackend (/api/v1 prefix comes from the env base URL).
  */
 export const endpoints = {
-  me: "/admin/me",
-  search: "/admin/search", // GET ?q=&limit=
+  signIn: "/auth/sign-in",
+  me: "/users/me",
+  search: "/admin/search",
 
   overview: "/admin/overview",
-  recentRequests: "/admin/overview/recent-requests",
+  recentRequests: "/admin/jobs",
 
-  users: "/admin/users", // GET list, POST create
-  user: id("/admin/users"), // GET, DELETE { reason, confirmId }
-  suspendUser: (userId: string) => `${id("/admin/users")(userId)}/suspend`, // POST { reason }
-  restoreUser: (userId: string) => `${id("/admin/users")(userId)}/restore`, // POST { reason }
+  users: "/admin/users",
+  user: id("/admin/users"),
+  userRole: (userId: string) => `${id("/admin/users")(userId)}/role`,
+  suspendUser: (userId: string) => `${id("/admin/users")(userId)}/suspend`,
+  restoreUser: (userId: string) => `${id("/admin/users")(userId)}/unsuspend`,
 
-  professionals: "/admin/professionals",
-  professional: id("/admin/professionals"),
-  certification: (proId: string) => `${id("/admin/professionals")(proId)}/certification`, // POST grant, DELETE revoke; { reason }
+  professionals: "/admin/pros",
+  professional: id("/admin/pros"),
+  certification: (proId: string) => `${id("/admin/pros")(proId)}/certify`,
 
-  identityChecks: "/admin/identity-checks",
-  identityCheck: id("/admin/identity-checks"),
+  identityChecks: "/admin/users/kyc/verifications",
+  identityCheck: id("/admin/users/kyc/verifications"),
+  reviewIdentityCheck: (kycId: string) => `${id("/admin/users/kyc/verifications")(kycId)}/review`,
 
   jobs: "/admin/jobs",
   job: id("/admin/jobs"),
 
-  services: "/admin/services",
-  service: id("/admin/services"),
+  services: "/catalog/services",
+  service: id("/catalog/services"),
 
   transactions: "/admin/transactions",
   transaction: id("/admin/transactions"),
 
   disputes: "/admin/disputes",
   dispute: id("/admin/disputes"),
+  resolveDispute: (disputeId: string) => `/trust/disputes/${encodeURIComponent(disputeId)}/resolve`,
 
   supportCases: "/admin/support-cases",
   supportCase: id("/admin/support-cases"),
 
-  auditEvents: "/admin/audit-events",
-  auditEvent: id("/admin/audit-events"),
+  auditEvents: "/admin/audit-logs",
+  auditEvent: id("/admin/audit-logs"),
 
-  workspace: "/admin/settings/workspace",
-  administrators: "/admin/administrators", // GET list
-  invitations: "/admin/administrators/invitations", // POST { name, email, role }
-  administrator: id("/admin/administrators"), // PATCH { role }, DELETE { reason }
-  sessions: "/admin/sessions",
+  pricingSettings: "/admin/settings",
+  countryPricingSettings: (country: string) => `/admin/settings/${encodeURIComponent(country.toUpperCase())}`,
+
+  workspace: "/admin/settings/NG",
+  administrators: "/admin/users",
+  invitations: "/admin/administrators/invitations",
+  administrator: id("/admin/users"),
+  sessions: "/users/me/sessions",
 } as const;

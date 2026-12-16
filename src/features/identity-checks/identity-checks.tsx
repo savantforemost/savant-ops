@@ -1,11 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
+import { useCan } from "@/components/session/session-provider";
+import { ActionDialog } from "@/components/ui/action-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import type { Column } from "@/components/ui/data-table";
+import { Select, TextArea } from "@/components/ui/field";
 import { KeyValueCard } from "@/components/ui/key-value-card";
 import { identityResult, optionsOf, providerStatusLabel } from "@/config/statuses";
 import { api, type IdentityCheck } from "@/lib/api";
@@ -48,43 +53,96 @@ export function IdentityChecksView() {
 }
 
 export function IdentityCheckRecord({ params }: { params: Promise<{ id: string }> }) {
+  const canReview = useCan("kyc.review");
+  const [reviewing, setReviewing] = useState<IdentityCheck | null>(null);
+
   return (
-    <RecordPage
-      params={params}
-      fetch={api.identityChecks.get}
-      what="Identity check"
-      back={{ href: "/identity-checks", label: "Back to identity checks" }}
-      crumb={() => "Identity check"}
-      title={(c) => `Identity check · ${c.id}`}
-      subtitle={(c) => `${c.subjectName} · ${c.method} verification · Provider result`}
-      cards={(c) => (
-        <>
-          <KeyValueCard
-            title="Verification result"
-            rows={[
-              ["Identity identifier", c.identifier],
-              ["Result", identityResult[c.result].label],
-              ["Consent", c.consent === "recorded" ? "Recorded" : "Pending"],
-              ["Provider status", providerStatusLabel[c.providerStatus]],
-              ["Last updated", formatDateTime(c.updatedAt)],
-            ]}
-          />
-          <KeyValueCard
-            title="Review information"
-            rows={[
-              ["Legal name", "Restricted"],
-              ["Selfie match", "Provider result"],
-              ["Environment", c.environment],
-              ["Manual override", "Not available"],
-            ]}
-          />
-        </>
+    <>
+      <RecordPage
+        params={params}
+        fetch={api.identityChecks.get}
+        what="Identity check"
+        back={{ href: "/identity-checks", label: "Back to identity checks" }}
+        crumb={() => "Identity check"}
+        title={(c) => `Identity check · ${c.id}`}
+        subtitle={(c) => `${c.subjectName} · ${c.method} verification · Provider result`}
+        cards={(c) => (
+          <>
+            <KeyValueCard
+              title="Verification result"
+              rows={[
+                ["Identity identifier", c.identifier],
+                ["Result", identityResult[c.result].label],
+                ["Consent", c.consent === "recorded" ? "Recorded" : "Pending"],
+                ["Provider status", providerStatusLabel[c.providerStatus]],
+                ["Last updated", formatDateTime(c.updatedAt)],
+              ]}
+            />
+            <KeyValueCard
+              title="Review information"
+              rows={[
+                ["Legal name", "Restricted"],
+                ["Selfie match", "Provider result"],
+                ["Environment", c.environment],
+                ["Manual review", canReview ? "Available" : "Compliance role required"],
+              ]}
+            />
+          </>
+        )}
+        footer={(c) => (
+          <div className="space-y-4">
+            {canReview && c.result !== "verified" && (
+              <div className="flex justify-end">
+                <Button variant="primary" size="lg" onClick={() => setReviewing(c)}>
+                  Review KYC decision
+                </Button>
+              </div>
+            )}
+            <Callout>
+              Sensitive identifiers remain masked. Approving upgrades the user to Tier 1 Verified.
+            </Callout>
+          </div>
+        )}
+      />
+
+      {reviewing && (
+        <ActionDialog
+          open
+          onClose={() => setReviewing(null)}
+          title="Compliance KYC review"
+          description={`Record a manual compliance decision for ${reviewing.id}.`}
+          initialValues={{ outcome: "PASSED" as "PASSED" | "FAILED", reviewNotes: "" }}
+          fields={(v, set) => (
+            <>
+              <Select
+                label="Decision"
+                placeholder="Select decision"
+                value={v.outcome}
+                options={[
+                  { value: "PASSED", label: "Approve (PASSED)", description: "Marks KYC verified and upgrades user to Tier 1." },
+                  { value: "FAILED", label: "Reject (FAILED)", description: "Marks KYC failed so the user can retry." },
+                ]}
+                onChange={(outcome) => set({ outcome: outcome as "PASSED" | "FAILED" })}
+              />
+              <TextArea
+                label="Compliance review notes"
+                placeholder="Explain the basis for approving or rejecting this check (min 5 chars)…"
+                value={v.reviewNotes}
+                onChange={(e) => set({ reviewNotes: e.target.value })}
+                required
+              />
+            </>
+          )}
+          isValid={(v) => v.reviewNotes.trim().length >= 5}
+          confirmLabel="Submit decision"
+          submit={(v) => api.identityChecks.review(reviewing.id, v)}
+          success={() => ({
+            title: "KYC review saved",
+            description: "The verification record and user tier have been updated.",
+          })}
+          failureTitle="Could not submit KYC review"
+        />
       )}
-      footer={() => (
-        <Callout>
-          This is a read-only provider result. Do not expose raw NIN, BVN or biometric images to general admin roles.
-        </Callout>
-      )}
-    />
+    </>
   );
 }

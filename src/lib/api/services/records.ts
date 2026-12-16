@@ -1,6 +1,7 @@
-import { endpoints } from "../config";
+import { endpoints, getActiveEnv, USE_MOCKS } from "../config";
+import { http } from "../http";
 import { db } from "../mock/db";
-import { inList, matches } from "../mock/utils";
+import { delay, inList, matches, notFound, paginate } from "../mock/utils";
 import type {
   AuditEvent,
   Dispute,
@@ -12,75 +13,488 @@ import type {
   ListJobsParams,
   ListServicesParams,
   ListTransactionsParams,
+  Paginated,
   Service,
   SupportCase,
   Transaction,
 } from "../types";
-import { resource } from "./resource";
 
-export const identityChecks = resource<IdentityCheck, ListIdentityChecksParams>({
-  label: "Identity check",
-  listPath: endpoints.identityChecks,
-  itemPath: endpoints.identityCheck,
-  rows: () => db.identityChecks,
-  filter: (c, p) =>
-    inList(p.result, c.result) &&
-    inList(p.method, c.method) &&
-    inList(p.providerStatus, c.providerStatus) &&
-    matches(p.search, c.subjectName, c.id),
-});
+const toNaira = (subunits: string | number | null | undefined): number => {
+  if (subunits === null || subunits === undefined) return 0;
+  const n = Number(subunits);
+  return Number.isFinite(n) ? Math.round(n / 100) : 0;
+};
 
-export const jobs = resource<Job, ListJobsParams>({
-  label: "Job",
-  listPath: endpoints.jobs,
-  itemPath: endpoints.job,
-  rows: () => db.jobs,
-  filter: (j, p) =>
-    inList(p.status, j.status) &&
-    inList(p.bookingType, j.bookingType) &&
-    inList(p.service, j.service) &&
-    matches(p.search, j.id, j.service, j.clientName, j.targetProfessional),
-});
+/* ---------- Identity checks ---------- */
 
-export const services = resource<Service, ListServicesParams>({
-  label: "Service",
-  listPath: endpoints.services,
-  itemPath: endpoints.service,
-  rows: () => db.services,
-  filter: (s, p) => inList(p.status, s.status) && inList(p.category, s.category) && matches(p.search, s.name, s.category),
-});
+interface BackendKycItem {
+  id: string;
+  userId?: string;
+  country: string;
+  idType: string;
+  provider: string;
+  outcome: string | null;
+  failureReason?: string | null;
+  createdAt: string;
+}
 
-export const transactions = resource<Transaction, ListTransactionsParams>({
-  label: "Transaction",
-  listPath: endpoints.transactions,
-  itemPath: endpoints.transaction,
-  rows: () => db.transactions,
-  filter: (t, p) => inList(p.status, t.status) && inList(p.type, t.type) && matches(p.search, t.id, t.jobId),
-});
+function mapKyc(c: BackendKycItem): IdentityCheck {
+  const result = c.outcome === "PASSED" ? "verified" : c.outcome === "FAILED" ? "failed" : "pending";
+  const providerStatus =
+    c.outcome === "PASSED" ? "matched" : c.outcome === "FAILED" ? "check_failed" : "consent_pending";
+  return {
+    id: c.id,
+    subjectId: c.userId ?? "—",
+    subjectName: c.userId ? `User ${c.userId.slice(0, 8)}` : "Unknown",
+    method: c.idType === "BVN" ? "BVN" : "NIN",
+    result,
+    providerStatus,
+    identifier: c.idType,
+    consent: "recorded",
+    environment: getActiveEnv() === "production" ? "Production" : "Sandbox",
+    updatedAt: c.createdAt,
+  };
+}
 
-export const disputes = resource<Dispute, ListCasesParams>({
-  label: "Dispute",
-  listPath: endpoints.disputes,
-  itemPath: endpoints.dispute,
-  rows: () => db.disputes,
-  filter: (d, p) => inList(p.status, d.status) && matches(p.search, d.id, d.jobId, d.issue, d.clientName, d.professionalName),
-});
+export const identityChecks = {
+  async list(params: ListIdentityChecksParams = {}): Promise<Paginated<IdentityCheck>> {
+    if (USE_MOCKS) {
+      return delay(
+        paginate(
+          db.identityChecks.filter(
+            (c) =>
+              inList(params.result, c.result) &&
+              inList(params.method, c.method) &&
+              inList(params.providerStatus, c.providerStatus) &&
+              matches(params.search, c.subjectName, c.id),
+          ),
+          params,
+        ),
+      );
+    }
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    const outcome =
+      params.result?.length === 1
+        ? params.result[0] === "verified"
+          ? "PASSED"
+          : params.result[0] === "failed"
+            ? "FAILED"
+            : "ACTION_REQUIRED"
+        : undefined;
+    const res = await http<{ page: number; limit: number; verifications: BackendKycItem[] }>(
+      endpoints.identityChecks,
+      { query: { page, limit: pageSize, outcome } },
+    );
+    const items = res.verifications.map(mapKyc);
+    return { items, total: items.length, page: res.page, pageSize: res.limit };
+  },
+  async get(id: string): Promise<IdentityCheck> {
+    if (USE_MOCKS) {
+      const item = db.identityChecks.find((row) => row.id === id);
+      return item ? delay(item) : notFound("Identity check");
+    }
+    const page = await identityChecks.list({ page: 1, pageSize: 100 });
+    const found = page.items.find((i) => i.id === id);
+    if (!found) throw new Error("Identity check not found");
+    return found;
+  },
+  async review(id: string, input: { outcome: "PASSED" | "FAILED"; reviewNotes: string }): Promise<void> {
+    if (USE_MOCKS) return delay(undefined);
+    await http(endpoints.reviewIdentityCheck(id), { method: "POST", body: input });
+  },
+};
 
-export const supportCases = resource<SupportCase, ListCasesParams>({
-  label: "Support case",
-  listPath: endpoints.supportCases,
-  itemPath: endpoints.supportCase,
-  rows: () => db.supportCases,
-  filter: (c, p) => inList(p.status, c.status) && matches(p.search, c.id, c.requesterName, c.issue),
-});
+/* ---------- Jobs ---------- */
 
-export const auditEvents = resource<AuditEvent, ListAuditParams>({
-  label: "Audit event",
-  listPath: endpoints.auditEvents,
-  itemPath: endpoints.auditEvent,
-  rows: () => db.auditEvents,
-  filter: (e, p) =>
-    inList(p.category, e.category) &&
-    inList(p.result, e.result) &&
-    matches(p.search, e.event, e.actor.name, e.target.id, e.target.label),
-});
+interface BackendJob {
+  id: string;
+  jobCode: string;
+  title: string;
+  status: string;
+  country?: string | null;
+  clientId: string;
+  proId?: string | null;
+  totalAmountSubunits?: string | null;
+  laborAmountSubunits?: string | null;
+  materialsAmountSubunits?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function mapJob(j: BackendJob): Job {
+  const statusMap: Record<string, Job["status"]> = {
+    DRAFT: "open",
+    REQUESTED: "open",
+    QUOTED: "offers_received",
+    PAYMENT_PENDING: "waiting_for_payment",
+    FUNDED: "waiting_for_payment",
+    IN_PROGRESS: "offers_received",
+    COMPLETED_BY_PRO: "offers_received",
+    RELEASED: "offers_received",
+    CANCELLED: "cancelled",
+    DISPUTED: "expired",
+  };
+  return {
+    id: j.id,
+    service: `${j.jobCode} · ${j.title}`,
+    clientId: j.clientId,
+    clientName: `Client ${j.clientId.slice(0, 8)}`,
+    targetProfessional: j.proId ? `Pro ${j.proId.slice(0, 8)}` : null,
+    bookingType: j.proId ? "direct" : "marketplace",
+    status: statusMap[j.status] ?? "open",
+    offers: 0,
+    serviceArea: j.country ?? "NG",
+    bookingWindowHours: null,
+    currentOffer: j.totalAmountSubunits
+      ? {
+          professionalName: j.proId ? `Pro ${j.proId.slice(0, 8)}` : "Assigned Pro",
+          labour: toNaira(j.laborAmountSubunits),
+          materials: toNaira(j.materialsAmountSubunits),
+          total: toNaira(j.totalAmountSubunits),
+          payment: j.status === "PAYMENT_PENDING" ? "awaiting_payment" : "paid",
+        }
+      : null,
+    createdAt: j.createdAt,
+    updatedAt: j.updatedAt,
+  };
+}
+
+export const jobs = {
+  async list(params: ListJobsParams = {}): Promise<Paginated<Job>> {
+    if (USE_MOCKS) {
+      return delay(
+        paginate(
+          db.jobs.filter(
+            (j) =>
+              inList(params.status, j.status) &&
+              inList(params.bookingType, j.bookingType) &&
+              inList(params.service, j.service) &&
+              matches(params.search, j.id, j.service, j.clientName, j.targetProfessional),
+          ),
+          params,
+        ),
+      );
+    }
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    const res = await http<{ items: BackendJob[]; total: number; page: number; limit: number }>(
+      endpoints.jobs,
+      { query: { page, limit: pageSize, search: params.search } },
+    );
+    let items = res.items.map(mapJob);
+    if (params.status?.length) items = items.filter((j) => inList(params.status, j.status));
+    return { items, total: res.total, page: res.page, pageSize: res.limit };
+  },
+  async get(id: string): Promise<Job> {
+    if (USE_MOCKS) {
+      const item = db.jobs.find((row) => row.id === id);
+      return item ? delay(item) : notFound("Job");
+    }
+    return mapJob(await http<BackendJob>(endpoints.job(id)));
+  },
+};
+
+/* ---------- Service catalogue ---------- */
+
+interface BackendService {
+  id: string;
+  name: string;
+  slug: string;
+  minLaborSubunits?: string | number | null;
+  isActive?: boolean;
+  updatedAt?: string;
+}
+
+function mapService(s: BackendService): Service {
+  const floor = s.minLaborSubunits != null ? toNaira(s.minLaborSubunits) : null;
+  return {
+    id: s.id,
+    name: s.name,
+    category: s.slug,
+    market: "NG",
+    status: s.isActive === false ? "disabled" : "active",
+    priceFloor: floor,
+    fixedPricing: "Custom quote",
+    typicalPriceRange: floor && floor > 0 ? `From ₦${floor.toLocaleString()}` : "Any amount",
+    availability: "Active",
+    updatedAt: s.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+export const services = {
+  async list(params: ListServicesParams = {}): Promise<Paginated<Service>> {
+    if (USE_MOCKS) {
+      return delay(
+        paginate(
+          db.services.filter(
+            (s) =>
+              inList(params.status, s.status) &&
+              inList(params.category, s.category) &&
+              matches(params.search, s.name, s.category),
+          ),
+          params,
+        ),
+      );
+    }
+    const raw = await http<BackendService[] | { items: BackendService[] }>(endpoints.services);
+    const list = Array.isArray(raw) ? raw : (raw.items ?? []);
+    const filtered = list
+      .map(mapService)
+      .filter((s) => inList(params.status, s.status) && matches(params.search, s.name, s.category));
+    return paginate(filtered, params);
+  },
+  async get(id: string): Promise<Service> {
+    if (USE_MOCKS) {
+      const item = db.services.find((row) => row.id === id);
+      return item ? delay(item) : notFound("Service");
+    }
+    return mapService(await http<BackendService>(endpoints.service(id)));
+  },
+  async create(input: { name: string; slug: string; minLaborSubunits: string }): Promise<Service> {
+    if (USE_MOCKS) {
+      return delay(mapService({ id: input.slug, name: input.name, slug: input.slug, minLaborSubunits: input.minLaborSubunits, isActive: true }));
+    }
+    return mapService(await http<BackendService>(endpoints.services, { method: "POST", body: input }));
+  },
+  async update(id: string, input: { name?: string; minLaborSubunits?: string; isActive?: boolean }): Promise<Service> {
+    if (USE_MOCKS) {
+      const existing = db.services.find((s) => s.id === id);
+      return delay(existing ?? mapService({ id, name: input.name ?? "Service", slug: id, minLaborSubunits: input.minLaborSubunits }));
+    }
+    return mapService(await http<BackendService>(endpoints.service(id), { method: "PATCH", body: input }));
+  },
+};
+
+/* ---------- Transactions / Escrow ---------- */
+
+interface BackendTransaction {
+  id: string;
+  jobId: string;
+  status: string;
+  lockedAmountSubunits: string;
+  currency: string;
+  providerReference: string | null;
+  paymentMethod: string | null;
+  updatedAt: string;
+}
+
+function mapTransaction(t: BackendTransaction): Transaction {
+  const statusMap: Record<string, Transaction["status"]> = {
+    PENDING_DEPOSIT: "pending",
+    HELD_IN_ESCROW: "held",
+    PAYOUT_AUTHORIZED: "held",
+    FROZEN_DISPUTE: "held",
+    SETTLED: "held",
+    REFUNDED: "refunded",
+    SPLIT_SETTLED: "refunded",
+  };
+  return {
+    id: t.id,
+    jobId: t.jobId,
+    type: t.status === "REFUNDED" ? "refund" : "client_payment",
+    amount: toNaira(t.lockedAmountSubunits),
+    currency: "NGN",
+    status: statusMap[t.status] ?? "pending",
+    provider: t.paymentMethod ?? t.providerReference ?? null,
+    releaseStatus: t.status,
+    commission: 0,
+    proPayout: 0,
+    updatedAt: t.updatedAt,
+  };
+}
+
+export const transactions = {
+  async list(params: ListTransactionsParams = {}): Promise<Paginated<Transaction>> {
+    if (USE_MOCKS) {
+      return delay(
+        paginate(
+          db.transactions.filter(
+            (t) => inList(params.status, t.status) && inList(params.type, t.type) && matches(params.search, t.id, t.jobId),
+          ),
+          params,
+        ),
+      );
+    }
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    const res = await http<{ items: BackendTransaction[]; total: number; page: number; limit: number }>(
+      endpoints.transactions,
+      { query: { page, limit: pageSize, search: params.search } },
+    );
+    return { items: res.items.map(mapTransaction), total: res.total, page: res.page, pageSize: res.limit };
+  },
+  async get(id: string): Promise<Transaction> {
+    if (USE_MOCKS) {
+      const item = db.transactions.find((row) => row.id === id);
+      return item ? delay(item) : notFound("Transaction");
+    }
+    return mapTransaction(await http<BackendTransaction>(endpoints.transaction(id)));
+  },
+};
+
+/* ---------- Disputes ---------- */
+
+interface BackendDispute {
+  id: string;
+  jobId: string;
+  raisedByUserId: string;
+  status: string;
+  reasonCode: string;
+  description: string;
+  currency: string;
+  evidenceDeadlineAt: string;
+  resolvedAt?: string | null;
+}
+
+function mapDispute(d: BackendDispute): Dispute {
+  const status: Dispute["status"] =
+    d.status.startsWith("RESOLVED") ? "resolved" : d.status === "UNDER_REVIEW" ? "in_review" : "open";
+  const msLeft = new Date(d.evidenceDeadlineAt).getTime() - Date.now();
+  return {
+    id: d.id,
+    jobId: d.jobId,
+    issue: `${d.reasonCode}: ${d.description}`,
+    status,
+    evidenceHoursRemaining: status === "resolved" ? null : Math.max(0, Math.round(msLeft / 3_600_000)),
+    assignee: null,
+    clientName: `User ${d.raisedByUserId.slice(0, 8)}`,
+    professionalName: "Assigned Pro",
+    clientStatement: d.description,
+    proResponse: "—",
+    funds: `${d.currency} Escrow (${d.status})`,
+  };
+}
+
+export const disputes = {
+  async list(params: ListCasesParams = {}): Promise<Paginated<Dispute>> {
+    if (USE_MOCKS) {
+      return delay(
+        paginate(
+          db.disputes.filter(
+            (d) => inList(params.status, d.status) && matches(params.search, d.id, d.jobId, d.issue, d.clientName, d.professionalName),
+          ),
+          params,
+        ),
+      );
+    }
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    const res = await http<{ items: BackendDispute[]; total: number; page: number; limit: number }>(
+      endpoints.disputes,
+      { query: { page, limit: pageSize } },
+    );
+    let items = res.items.map(mapDispute);
+    if (params.status?.length) items = items.filter((d) => inList(params.status, d.status));
+    return { items, total: res.total, page: res.page, pageSize: res.limit };
+  },
+  async get(id: string): Promise<Dispute> {
+    if (USE_MOCKS) {
+      const item = db.disputes.find((row) => row.id === id);
+      return item ? delay(item) : notFound("Dispute");
+    }
+    return mapDispute(await http<BackendDispute>(endpoints.dispute(id)));
+  },
+  async resolve(
+    id: string,
+    input: {
+      resolutionType: "FULL_PRO" | "FULL_CLIENT" | "SPLIT";
+      resolutionNotes: string;
+      proShareSubunits?: string;
+      clientRefundSubunits?: string;
+    },
+  ): Promise<void> {
+    if (USE_MOCKS) return delay(undefined);
+    await http(endpoints.resolveDispute(id), { method: "PATCH", body: input });
+  },
+};
+
+/* ---------- Support cases (not yet in backend) ---------- */
+
+export const supportCases = {
+  list(params: ListCasesParams = {}): Promise<Paginated<SupportCase>> {
+    if (USE_MOCKS) {
+      return delay(
+        paginate(
+          db.supportCases.filter(
+            (c) => inList(params.status, c.status) && matches(params.search, c.id, c.requesterName, c.issue),
+          ),
+          params,
+        ),
+      );
+    }
+    return Promise.resolve({ items: [], total: 0, page: params.page ?? 1, pageSize: params.pageSize ?? 20 });
+  },
+  get(id: string): Promise<SupportCase> {
+    if (USE_MOCKS) {
+      const item = db.supportCases.find((row) => row.id === id);
+      return item ? delay(item) : notFound("Support case");
+    }
+    return Promise.reject(new Error("Support cases are not enabled on the backend yet."));
+  },
+};
+
+/* ---------- Audit log ---------- */
+
+interface BackendAuditLog {
+  id: string;
+  actorId: string | null;
+  action: string;
+  targetType: string;
+  targetId: string;
+  details?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+function mapAudit(e: BackendAuditLog): AuditEvent {
+  return {
+    id: e.id,
+    event: e.action,
+    category: e.action.toLowerCase().includes("certif") ? "certification" : "account_access",
+    actor: { name: e.actorId ? `Staff ${e.actorId.slice(0, 8)}` : "System", role: "super_admin" },
+    target: { id: e.targetId, label: `${e.targetType} · ${e.targetId.slice(0, 8)}` },
+    result: "success",
+    changes: Object.entries(e.details ?? {}).map(([label, value]) => ({
+      label,
+      value: typeof value === "string" ? value : JSON.stringify(value),
+    })),
+    reason: typeof e.details?.reason === "string" ? e.details.reason : null,
+    at: e.createdAt,
+  };
+}
+
+export const auditEvents = {
+  async list(params: ListAuditParams = {}): Promise<Paginated<AuditEvent>> {
+    if (USE_MOCKS) {
+      return delay(
+        paginate(
+          db.auditEvents.filter(
+            (e) =>
+              inList(params.category, e.category) &&
+              inList(params.result, e.result) &&
+              matches(params.search, e.event, e.actor.name, e.target.id, e.target.label),
+          ),
+          params,
+        ),
+      );
+    }
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    const res = await http<{ items?: BackendAuditLog[]; logs?: BackendAuditLog[]; total?: number }>(
+      endpoints.auditEvents,
+      { query: { page, limit: pageSize, action: params.search } },
+    );
+    const rows = res.items ?? res.logs ?? [];
+    return { items: rows.map(mapAudit), total: res.total ?? rows.length, page, pageSize };
+  },
+  async get(id: string): Promise<AuditEvent> {
+    if (USE_MOCKS) {
+      const item = db.auditEvents.find((row) => row.id === id);
+      return item ? delay(item) : notFound("Audit event");
+    }
+    const page = await auditEvents.list({ page: 1, pageSize: 100 });
+    const found = page.items.find((i) => i.id === id);
+    if (!found) throw new Error("Audit event not found");
+    return found;
+  },
+};

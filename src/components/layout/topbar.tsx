@@ -3,20 +3,31 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronRight, PanelLeft, Settings } from "lucide-react";
+import { ChevronRight, LogOut, PanelLeft, Settings } from "lucide-react";
 import { useCurrentAdmin } from "@/components/session/session-provider";
 import { GlobalSearch } from "./global-search";
 import { findNavItem } from "@/config/navigation";
+import { ENV_API_URLS, USE_MOCKS, type ApiEnv } from "@/lib/api/config";
+import { cn } from "@/lib/cn";
+import { useSessionStore } from "@/stores/session-store";
 import { useUiStore } from "@/stores/ui-store";
 
 export function Topbar() {
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const admin = useCurrentAdmin();
+  const apiEnv = useSessionStore((s) => s.apiEnv);
+  const setApiEnv = useSessionStore((s) => s.setApiEnv);
+  const signOut = useSessionStore((s) => s.signOut);
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
+  const envs: { value: ApiEnv; label: string }[] = [
+    { value: "staging", label: "Staging" },
+    { value: "production", label: "Prod" },
+  ];
+
   return (
-    <header className="flex h-topbar shrink-0 items-center justify-between gap-6 px-7">
+    <header className="flex h-topbar shrink-0 items-center justify-between gap-4 px-7">
       <div className="flex h-control min-w-0 items-center gap-2">
         <span className="group relative">
           <button
@@ -40,10 +51,40 @@ export function Topbar() {
       </div>
 
       <Suspense fallback={<div className="h-control w-full max-w-82.5" />}>
-        <GlobalSearch placeholder={admin?.role === "viewer" ? "Search assigned users…" : "Search users, jobs, professionals…"} />
+        <GlobalSearch placeholder={admin?.roles.length === 1 && admin.role === "support_agent" ? "Search users, jobs, professionals…" : "Search users, jobs, professionals…"} />
       </Suspense>
 
       <div className="flex h-control items-center gap-2.5">
+        {!USE_MOCKS && (
+          <div
+            role="group"
+            aria-label="Backend environment"
+            className="flex items-center rounded-pill bg-muted p-0.5"
+          >
+            {envs.map((item) => {
+              const active = apiEnv === item.value;
+              const disabled = !ENV_API_URLS[item.value];
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setApiEnv(item.value)}
+                  className={cn(
+                    "rounded-pill px-2.5 py-1 text-caption font-medium transition-colors",
+                    active && item.value === "production" && "bg-danger text-white",
+                    active && item.value === "staging" && "bg-surface text-fg shadow-xs",
+                    !active && "text-fg-muted hover:text-fg",
+                    disabled && "cursor-not-allowed opacity-40",
+                  )}
+                  title={ENV_API_URLS[item.value] || "Not configured"}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <Link
           href="/settings"
           aria-label="Settings"
@@ -51,6 +92,17 @@ export function Topbar() {
         >
           <Settings className="size-4.5" strokeWidth={1.75} aria-hidden />
         </Link>
+        {!USE_MOCKS && admin && (
+          <button
+            type="button"
+            onClick={signOut}
+            aria-label="Sign out"
+            title="Sign out"
+            className="flex size-7.5 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg"
+          >
+            <LogOut className="size-4" strokeWidth={1.75} aria-hidden />
+          </button>
+        )}
         <span
           className="flex size-7 items-center justify-center rounded-pill bg-lav text-ui font-medium text-brand"
           aria-label={admin ? `Signed in as ${admin.name}` : undefined}

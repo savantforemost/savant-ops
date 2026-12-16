@@ -1,11 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ListScreen } from "@/components/list/list-screen";
-import { PlannedAction, RecordPage } from "@/components/record/record-page";
+import { RecordPage } from "@/components/record/record-page";
+import { useCan } from "@/components/session/session-provider";
+import { ActionDialog } from "@/components/ui/action-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { Column } from "@/components/ui/data-table";
+import { Select, TextArea, TextInput } from "@/components/ui/field";
 import { KeyValueCard } from "@/components/ui/key-value-card";
 import { caseStatus, optionsOf } from "@/config/statuses";
 import { api, type Dispute } from "@/lib/api";
@@ -44,39 +49,135 @@ export function DisputesView() {
 }
 
 export function DisputeRecord({ params }: { params: Promise<{ id: string }> }) {
+  const canResolve = useCan("disputes.resolve");
+  const [resolving, setResolving] = useState<Dispute | null>(null);
+
   return (
-    <RecordPage
-      params={params}
-      fetch={api.disputes.get}
-      what="Dispute"
-      back={{ href: "/disputes", label: "Back to disputes" }}
-      crumb={(d) => d.id}
-      title={(d) => d.id}
-      subtitle={(d) => d.issue}
-      cards={(d) => (
-        <>
-          <KeyValueCard
-            title="Case overview"
-            rows={[
-              ["Job", <Link key="j" href={`/jobs/${d.jobId}`} className="hover:underline">{d.jobId}</Link>],
-              ["Client", d.clientName],
-              ["Professional", d.professionalName],
-              ["Status", caseStatus[d.status].label],
-              ["Evidence window", evidence(d)],
-            ]}
-          />
-          <KeyValueCard
-            title="Evidence and resolution"
-            rows={[
-              ["Client statement", d.clientStatement],
-              ["Pro response", d.proResponse],
-              ["Funds", d.funds],
-              ["Assignee", d.assignee ?? "Unassigned"],
-            ]}
-          />
-        </>
+    <>
+      <RecordPage
+        params={params}
+        fetch={api.disputes.get}
+        what="Dispute"
+        back={{ href: "/disputes", label: "Back to disputes" }}
+        crumb={(d) => d.id}
+        title={(d) => d.id}
+        subtitle={(d) => d.issue}
+        cards={(d) => (
+          <>
+            <KeyValueCard
+              title="Case overview"
+              rows={[
+                ["Job", <Link key="j" href={`/jobs/${d.jobId}`} className="hover:underline">{d.jobId}</Link>],
+                ["Client", d.clientName],
+                ["Professional", d.professionalName],
+                ["Status", caseStatus[d.status].label],
+                ["Evidence window", evidence(d)],
+              ]}
+            />
+            <KeyValueCard
+              title="Evidence and resolution"
+              rows={[
+                ["Client statement", d.clientStatement],
+                ["Pro response", d.proResponse],
+                ["Funds", d.funds],
+                ["Assignee", d.assignee ?? "Unassigned"],
+              ]}
+            />
+          </>
+        )}
+        footer={(d) =>
+          canResolve && d.status !== "resolved" ? (
+            <div className="flex justify-end">
+              <Button variant="primary" size="lg" onClick={() => setResolving(d)}>
+                Resolve dispute
+              </Button>
+            </div>
+          ) : null
+        }
+      />
+
+      {resolving && (
+        <ActionDialog
+          open
+          onClose={() => setResolving(null)}
+          title="Resolve dispute"
+          description={`Issue a binding escrow ruling for dispute ${resolving.id}.`}
+          initialValues={{
+            resolutionType: "FULL_CLIENT" as "FULL_PRO" | "FULL_CLIENT" | "SPLIT",
+            proShareNaira: "",
+            clientRefundNaira: "",
+            resolutionNotes: "",
+          }}
+          fields={(v, set) => (
+            <>
+              <Select
+                label="Ruling"
+                placeholder="Select ruling"
+                value={v.resolutionType}
+                options={[
+                  { value: "FULL_CLIENT", label: "Full refund to Client", description: "Refunds 100% of locked escrow to the client." },
+                  { value: "FULL_PRO", label: "Full payout to Pro", description: "Releases escrow to the Pro (minus commission)." },
+                  { value: "SPLIT", label: "Split settlement", description: "Divide locked escrow between Pro and Client." },
+                ]}
+                onChange={(resolutionType) =>
+                  set({ resolutionType: resolutionType as "FULL_PRO" | "FULL_CLIENT" | "SPLIT" })
+                }
+              />
+              {v.resolutionType === "SPLIT" && (
+                <>
+                  <TextInput
+                    label="Pro share (NGN)"
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={v.proShareNaira}
+                    onChange={(e) => set({ proShareNaira: e.target.value })}
+                    required
+                  />
+                  <TextInput
+                    label="Client refund (NGN)"
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={v.clientRefundNaira}
+                    onChange={(e) => set({ clientRefundNaira: e.target.value })}
+                    required
+                  />
+                </>
+              )}
+              <TextArea
+                label="Resolution notes"
+                placeholder="Document the evidence and rationale for this ruling…"
+                value={v.resolutionNotes}
+                onChange={(e) => set({ resolutionNotes: e.target.value })}
+                required
+              />
+            </>
+          )}
+          isValid={(v) =>
+            v.resolutionNotes.trim().length >= 5 &&
+            (v.resolutionType !== "SPLIT" || (v.proShareNaira !== "" && v.clientRefundNaira !== ""))
+          }
+          confirmLabel="Confirm ruling"
+          submit={(v) =>
+            api.disputes.resolve(resolving.id, {
+              resolutionType: v.resolutionType,
+              resolutionNotes: v.resolutionNotes.trim(),
+              ...(v.resolutionType === "SPLIT"
+                ? {
+                    proShareSubunits: String(Math.round(Number(v.proShareNaira) * 100)),
+                    clientRefundSubunits: String(Math.round(Number(v.clientRefundNaira) * 100)),
+                  }
+                : {}),
+            })
+          }
+          success={() => ({
+            title: "Dispute resolved",
+            description: "The escrow settlement has been queued and recorded in the audit log.",
+          })}
+          failureTitle="Could not resolve dispute"
+        />
       )}
-      footer={() => <PlannedAction>Review decision</PlannedAction>}
-    />
+    </>
   );
 }

@@ -270,7 +270,7 @@ const auditEvents: AuditEvent[] = [
     id: "EVT-00039",
     event: "Account suspended",
     category: "account_access",
-    actor: { name: "Admin B.", role: "administrator" },
+    actor: { name: "Admin B.", role: "compliance_officer" },
     target: { id: "USR-00388", label: "Emeka Obi" },
     result: "success",
     changes: [
@@ -284,7 +284,7 @@ const auditEvents: AuditEvent[] = [
     id: "EVT-00038",
     event: "Certification attempt",
     category: "certification",
-    actor: { name: "Admin B.", role: "administrator" },
+    actor: { name: "Admin B.", role: "compliance_officer" },
     target: { id: "PRO-00391", label: "Uche Eze" },
     result: "failed",
     changes: [{ label: "Outcome", value: "Rejected: not permitted for Administrator" }],
@@ -305,7 +305,7 @@ const workspace: WorkspaceSettings = {
 
 const administrators: Administrator[] = [
   { id: "ADM-001", name: "Admin A.", email: "admin-a@example.com", role: "super_admin", status: "active", lastActiveAt: new Date().toISOString(), twoFactorEnabled: true },
-  { id: "ADM-002", name: "Admin B.", email: "admin-b@example.com", role: "administrator", status: "active", lastActiveAt: at(27, "10:48"), twoFactorEnabled: false },
+  { id: "ADM-002", name: "Admin B.", email: "admin-b@example.com", role: "compliance_officer", status: "active", lastActiveAt: at(27, "10:48"), twoFactorEnabled: false },
 ];
 
 const sessions: AdminSession[] = [

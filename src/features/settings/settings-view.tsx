@@ -17,29 +17,34 @@ import { cn } from "@/lib/cn";
 import { formatLastActive } from "@/lib/format";
 import { permissionRows, roleLabel, roles, roleTitle } from "@/lib/permissions";
 import { ChangeRoleDialog, InviteAdminDialog, RemoveAdminDialog } from "./admin-dialogs";
+import { PricingSettings } from "./pricing-settings";
 
-type Tab = "general" | "team" | "sessions";
+type Tab = "general" | "pricing" | "team" | "sessions";
 
 export function SettingsView() {
+  const canPricing = useCan("pricing.manage");
+  const canTeam = useCan("admins.manage");
   const [tab, setTab] = useState<Tab>("general");
+
+  const options: { value: Tab; label: string }[] = [
+    { value: "general", label: "General" },
+    ...(canPricing ? [{ value: "pricing" as const, label: "Pricing & limits" }] : []),
+    ...(canTeam ? [{ value: "team" as const, label: "Team" }] : []),
+    { value: "sessions", label: "Sessions" },
+  ];
+
+  const activeTab = options.some((o) => o.value === tab) ? tab : "general";
+
   return (
     <PageContent>
       <PageHeader title="Settings" description="Manage workspace preferences and administrative access." />
       <div className="-mt-2.5 border-b border-border pb-6.5">
-        <Tabs
-          label="Settings sections"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "general", label: "General" },
-            { value: "team", label: "Team" },
-            { value: "sessions", label: "Sessions" },
-          ]}
-        />
+        <Tabs label="Settings sections" value={activeTab} onChange={setTab} options={options} />
       </div>
-      {tab === "general" && <General />}
-      {tab === "team" && <Team />}
-      {tab === "sessions" && <Sessions />}
+      {activeTab === "general" && <General />}
+      {activeTab === "pricing" && canPricing && <PricingSettings />}
+      {activeTab === "team" && canTeam && <Team />}
+      {activeTab === "sessions" && <Sessions />}
     </PageContent>
   );
 }

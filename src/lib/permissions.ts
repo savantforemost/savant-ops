@@ -1,35 +1,115 @@
 import type { AdminRole } from "@/lib/api/types";
 
 /**
- * Role-based access, from the Figma "Roles & permissions" matrix.
- * The backend must enforce the same rules; the UI only hides what a role
- * cannot do.
+ * Multi-role RBAC matching savantbackend's @Roles(...) decorators.
+ * A staff member may hold one or more roles; permissions and visible routes
+ * are the union across all assigned roles.
  */
 export type Permission =
   | "records.view"
   | "accounts.suspend"
   | "users.manage"
   | "certification.manage"
+  | "kyc.review"
+  | "disputes.resolve"
+  | "catalog.manage"
+  | "pricing.manage"
   | "admins.manage"
   | "data.export";
 
 type Access = "allowed" | "denied" | "requires_permission";
 
+export const roles: AdminRole[] = [
+  "super_admin",
+  "finance_admin",
+  "compliance_officer",
+  "dispute_arbitrator",
+  "support_agent",
+];
+
 const matrix: Record<Permission, Record<AdminRole, Access>> = {
-  "records.view": { super_admin: "allowed", administrator: "allowed", viewer: "allowed" },
-  "accounts.suspend": { super_admin: "allowed", administrator: "allowed", viewer: "denied" },
-  "users.manage": { super_admin: "allowed", administrator: "denied", viewer: "denied" },
-  "certification.manage": { super_admin: "allowed", administrator: "denied", viewer: "denied" },
-  "admins.manage": { super_admin: "allowed", administrator: "denied", viewer: "denied" },
-  "data.export": { super_admin: "requires_permission", administrator: "denied", viewer: "denied" },
+  "records.view": {
+    super_admin: "allowed",
+    finance_admin: "allowed",
+    compliance_officer: "allowed",
+    dispute_arbitrator: "allowed",
+    support_agent: "allowed",
+  },
+  "accounts.suspend": {
+    super_admin: "allowed",
+    finance_admin: "denied",
+    compliance_officer: "allowed",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
+  "users.manage": {
+    super_admin: "allowed",
+    finance_admin: "denied",
+    compliance_officer: "denied",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
+  "certification.manage": {
+    super_admin: "allowed",
+    finance_admin: "denied",
+    compliance_officer: "denied",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
+  "kyc.review": {
+    super_admin: "allowed",
+    finance_admin: "denied",
+    compliance_officer: "allowed",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
+  "disputes.resolve": {
+    super_admin: "allowed",
+    finance_admin: "denied",
+    compliance_officer: "denied",
+    dispute_arbitrator: "allowed",
+    support_agent: "denied",
+  },
+  "catalog.manage": {
+    super_admin: "allowed",
+    finance_admin: "denied",
+    compliance_officer: "denied",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
+  "pricing.manage": {
+    super_admin: "allowed",
+    finance_admin: "allowed",
+    compliance_officer: "denied",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
+  "admins.manage": {
+    super_admin: "allowed",
+    finance_admin: "denied",
+    compliance_officer: "denied",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
+  "data.export": {
+    super_admin: "requires_permission",
+    finance_admin: "denied",
+    compliance_officer: "denied",
+    dispute_arbitrator: "denied",
+    support_agent: "denied",
+  },
 };
 
 export const permissionLabels: Record<Permission, string> = {
   "records.view": "View assigned marketplace records",
   "accounts.suspend": "Suspend / restore accounts",
   "users.manage": "Create / delete users",
-  "certification.manage": "Grant / revoke certification",
-  "admins.manage": "Manage administrator access",
+  "certification.manage": "Grant / revoke Pro certification",
+  "kyc.review": "Approve / reject KYC checks",
+  "disputes.resolve": "Resolve disputes & escrow splits",
+  "catalog.manage": "Add / edit service catalogue & price floors",
+  "pricing.manage": "Configure commission, fees & KYC limits",
+  "admins.manage": "Manage staff roles & access",
   "data.export": "Export sensitive data",
 };
 
@@ -39,50 +119,71 @@ export const permissionRows = (Object.keys(matrix) as Permission[]).map((permiss
   access: matrix[permission],
 }));
 
-/** True only when the role has the permission outright. */
-export function can(role: AdminRole | null | undefined, permission: Permission) {
-  return !!role && matrix[permission][role] === "allowed";
-}
-
-export const roles: AdminRole[] = ["super_admin", "administrator", "viewer"];
-
-/** As shown in tables and settings ("SUPER_ADMIN", "Administrator", "Viewer"). */
 export const roleLabel: Record<AdminRole, string> = {
   super_admin: "SUPER_ADMIN",
-  administrator: "Administrator",
-  viewer: "Viewer",
+  finance_admin: "FINANCE_ADMIN",
+  compliance_officer: "COMPLIANCE_OFFICER",
+  dispute_arbitrator: "DISPUTE_ARBITRATOR",
+  support_agent: "SUPPORT_AGENT",
 };
 
-/** As shown under the workspace name and in the permissions matrix. */
 export const roleTitle: Record<AdminRole, string> = {
   super_admin: "Super admin",
-  administrator: "Administrator",
-  viewer: "Viewer",
+  finance_admin: "Finance admin",
+  compliance_officer: "Compliance officer",
+  dispute_arbitrator: "Dispute arbitrator",
+  support_agent: "Support agent",
 };
 
 export const roleDescription: Record<AdminRole, string> = {
-  super_admin: "Full access, including team management, certification and deletion.",
-  administrator: "Review accounts and suspend or restore access. No team management, certification or deletion.",
-  viewer: "Read assigned records only. No edits, exports or administrative actions.",
+  super_admin: "Full access across all operations, team roles, pricing, catalogue, and certification.",
+  finance_admin: "Manage pricing, fees, and spending limits; inspect escrow transactions and jobs.",
+  compliance_officer: "Review KYC checks, suspend or restore accounts, and inspect audit logs.",
+  dispute_arbitrator: "Review and resolve marketplace disputes and escrow splits.",
+  support_agent: "Read-only access to users, professionals, jobs, and disputes.",
 };
 
 /** Route prefixes each role may open. `null` means every route. */
 const routeAccess: Record<AdminRole, string[] | null> = {
   super_admin: null,
-  administrator: null,
-  viewer: ["/users", "/settings"],
+  finance_admin: ["/overview", "/jobs", "/payments", "/settings"],
+  compliance_officer: ["/overview", "/users", "/professionals", "/identity-checks", "/payments", "/disputes", "/audit-log", "/settings"],
+  dispute_arbitrator: ["/overview", "/jobs", "/disputes", "/settings"],
+  support_agent: ["/users", "/professionals", "/jobs", "/disputes", "/settings"],
 };
 
-export function canOpenRoute(role: AdminRole | null | undefined, pathname: string) {
-  if (!role) return false;
-  const allowed = routeAccess[role];
-  return allowed === null || allowed.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+type RoleInput = AdminRole | AdminRole[] | null | undefined;
+
+function normalizeRoles(input: RoleInput): AdminRole[] {
+  if (!input) return [];
+  return Array.isArray(input) ? input : [input];
 }
 
-/** Sidebar items per role. The Viewer sees only Users (Figma "Viewer" screens). */
-export function showInNav(role: AdminRole | null | undefined, href: string) {
-  if (role === "viewer") return href === "/users";
-  return canOpenRoute(role, href);
+/** True when ANY assigned role has the permission outright. */
+export function can(roleInput: RoleInput, permission: Permission): boolean {
+  const list = normalizeRoles(roleInput);
+  return list.some((r) => matrix[permission]?.[r] === "allowed");
 }
 
-export const homeRoute = (role: AdminRole | null | undefined) => (role === "viewer" ? "/users" : "/overview");
+export function canOpenRoute(roleInput: RoleInput, pathname: string): boolean {
+  const list = normalizeRoles(roleInput);
+  if (list.length === 0) return false;
+  return list.some((r) => {
+    const allowed = routeAccess[r];
+    return allowed === null || allowed.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  });
+}
+
+/** Sidebar items strictly mirror allowed routes — unauthorized routes are never shown. */
+export function showInNav(roleInput: RoleInput, href: string): boolean {
+  return canOpenRoute(roleInput, href);
+}
+
+export function homeRoute(roleInput: RoleInput): string {
+  return canOpenRoute(roleInput, "/overview") ? "/overview" : "/users";
+}
+
+export function isReadOnlySupport(roleInput: RoleInput): boolean {
+  const list = normalizeRoles(roleInput);
+  return list.length === 1 && list[0] === "support_agent";
+}

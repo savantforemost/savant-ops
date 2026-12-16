@@ -14,7 +14,9 @@ import { useUiStore } from "@/stores/ui-store";
 
 export function Sidebar() {
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
-  const role = useCurrentAdmin()?.role;
+  const admin = useCurrentAdmin();
+  const role = admin?.role;
+  const userRoles = admin?.roles;
 
   useEffect(() => {
     void useUiStore.persist.rehydrate();
@@ -27,9 +29,9 @@ export function Sidebar() {
         collapsed ? "w-sidebar-compact" : "w-sidebar",
       )}
     >
-      <WorkspaceMenu collapsed={collapsed} role={role} />
-      <Suspense fallback={<NavList activeHref={undefined} collapsed={collapsed} role={role} />}>
-        <ActiveNavList collapsed={collapsed} role={role} />
+      <WorkspaceMenu collapsed={collapsed} role={role} userRoles={userRoles} />
+      <Suspense fallback={<NavList activeHref={undefined} collapsed={collapsed} userRoles={userRoles} />}>
+        <ActiveNavList collapsed={collapsed} userRoles={userRoles} />
       </Suspense>
       {!collapsed && (
         <div className="mt-auto flex flex-col justify-end px-2.5 pt-3">
@@ -40,7 +42,15 @@ export function Sidebar() {
   );
 }
 
-function WorkspaceMenu({ collapsed, role }: { collapsed: boolean; role: AdminRole | undefined }) {
+function WorkspaceMenu({
+  collapsed,
+  role,
+  userRoles,
+}: {
+  collapsed: boolean;
+  role: AdminRole | undefined;
+  userRoles: AdminRole[] | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const setMockRole = useSessionStore((s) => s.setMockRole);
@@ -92,15 +102,15 @@ function WorkspaceMenu({ collapsed, role }: { collapsed: boolean; role: AdminRol
             <p className="text-body-sm font-medium text-fg">Savant administration</p>
             <p className="mt-1 text-overline tracking-wide text-fg-muted">{role ? roleLabel[role] : ""}</p>
           </div>
-          {role !== "viewer" && (
-            <>
-              <Link role="menuitem" href="/settings" className={item} onClick={() => setOpen(false)}>
-                Settings
-              </Link>
-              <Link role="menuitem" href="/audit-log" className={item} onClick={() => setOpen(false)}>
-                Audit log
-              </Link>
-            </>
+          {showInNav(userRoles, "/settings") && (
+            <Link role="menuitem" href="/settings" className={item} onClick={() => setOpen(false)}>
+              Settings
+            </Link>
+          )}
+          {showInNav(userRoles, "/audit-log") && (
+            <Link role="menuitem" href="/audit-log" className={item} onClick={() => setOpen(false)}>
+              Audit log
+            </Link>
           )}
           {USE_MOCKS && (
             <div className="border-t border-border pt-2.5">
@@ -132,15 +142,15 @@ function WorkspaceMenu({ collapsed, role }: { collapsed: boolean; role: AdminRol
   );
 }
 
-function ActiveNavList({ collapsed, role }: { collapsed: boolean; role: AdminRole | undefined }) {
+function ActiveNavList({ collapsed, userRoles }: { collapsed: boolean; userRoles: AdminRole[] | undefined }) {
   const pathname = usePathname();
-  return <NavList activeHref={findNavItem(pathname)?.href} collapsed={collapsed} role={role} />;
+  return <NavList activeHref={findNavItem(pathname)?.href} collapsed={collapsed} userRoles={userRoles} />;
 }
 
-function NavList({ activeHref, collapsed, role }: { activeHref: string | undefined; collapsed: boolean; role: AdminRole | undefined }) {
-  // Nothing is listed until the session (and so the role) is known.
+function NavList({ activeHref, collapsed, userRoles }: { activeHref: string | undefined; collapsed: boolean; userRoles: AdminRole[] | undefined }) {
+  // Nothing is listed until the session (and so the roles) are known.
   const groups = navigation
-    .map((g) => ({ ...g, items: g.items.filter((i) => showInNav(role, i.href)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => showInNav(userRoles, i.href)) }))
     .filter((g) => g.items.length > 0);
 
   return (

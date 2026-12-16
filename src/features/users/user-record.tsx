@@ -20,7 +20,7 @@ type Dialog = "suspend" | "restore" | "delete" | null;
 export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const viewer = useCurrentAdmin()?.role === "viewer";
+  const viewer = useCurrentAdmin()?.role === "support_agent";
   const canSuspend = useCan("accounts.suspend");
   const canDelete = useCan("users.manage");
   const [dialog, setDialog] = useState<Dialog>(null);

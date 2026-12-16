@@ -1,26 +1,122 @@
 import { endpoints, USE_MOCKS } from "../config";
-import { http } from "../http";
+import { ApiError, http } from "../http";
 import { db } from "../mock/db";
 import { forbidden, recordAudit, requireReason } from "../mock/guard";
 import { mockCurrentAdmin } from "../mock/session";
 import { delay, fail, nextId, notFound } from "../mock/utils";
-import type { AdminRole, AdminSession, Administrator, InviteAdminInput, WorkspaceSettings } from "../types";
+import type {
+  AdminRole,
+  AdminSession,
+  Administrator,
+  CountryPricingSettings,
+  InviteAdminInput,
+  UpdateCountryPricingSettingsInput,
+  WorkspaceSettings,
+} from "../types";
+import { mapBackendRoles, toBackendRole } from "./session";
 
-const roleName: Record<AdminRole, string> = { super_admin: "SUPER_ADMIN", administrator: "Administrator", viewer: "Viewer" };
+const roleName: Record<AdminRole, string> = {
+  super_admin: "SUPER_ADMIN",
+  finance_admin: "FINANCE_ADMIN",
+  compliance_officer: "COMPLIANCE_OFFICER",
+  dispute_arbitrator: "DISPUTE_ARBITRATOR",
+  support_agent: "SUPPORT_AGENT",
+};
 
-export function getWorkspace(): Promise<WorkspaceSettings> {
+export async function getWorkspace(): Promise<WorkspaceSettings> {
   if (USE_MOCKS) return delay(db.workspace);
-  return http<WorkspaceSettings>(endpoints.workspace);
+  const ng = await getCountryPricingSettings("NG");
+  return {
+    market: ng.country,
+    currency: ng.currency,
+    commission: {
+      independent: ng.standardCommissionBps / 100,
+      certified: ng.certifiedCommissionBps / 100,
+    },
+    releaseCapabilitiesEnabled: true,
+    privacy: "Masked PII · NDPA consent enforced",
+  };
 }
 
-export function listAdministrators(): Promise<Administrator[]> {
+export async function listPricingSettings(): Promise<CountryPricingSettings[]> {
+  if (USE_MOCKS) {
+    return delay([
+      {
+        country: "NG",
+        currency: "NGN",
+        standardCommissionBps: 1500,
+        proEliteCommissionBps: 1000,
+        certifiedCommissionBps: 2000,
+        lateCancellationFeeSubunits: "200000",
+        stepUpPayoutThresholdSubunits: "10000000",
+        enforceKycSpendingLimits: false,
+        tierLimits: null,
+        updatedBy: null,
+        updatedAt: null,
+      },
+    ]);
+  }
+  return http<CountryPricingSettings[]>(endpoints.pricingSettings);
+}
+
+export async function getCountryPricingSettings(country: string): Promise<CountryPricingSettings> {
+  if (USE_MOCKS) {
+    const all = await listPricingSettings();
+    return all[0];
+  }
+  return http<CountryPricingSettings>(endpoints.countryPricingSettings(country));
+}
+
+export async function updateCountryPricingSettings(
+  country: string,
+  input: UpdateCountryPricingSettingsInput,
+): Promise<CountryPricingSettings> {
+  if (USE_MOCKS) {
+    const current = await getCountryPricingSettings(country);
+    return delay({ ...current, ...input, updatedAt: new Date().toISOString() });
+  }
+  return http<CountryPricingSettings>(endpoints.countryPricingSettings(country), {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export async function listAdministrators(): Promise<Administrator[]> {
   if (USE_MOCKS) return delay(db.administrators);
-  return http<Administrator[]>(endpoints.administrators);
+  const res = await http<{
+    users: Array<{ id: string; fullName: string; email: string | null; role: string; roles?: string[]; createdAt: string }>;
+  }>(endpoints.administrators, { query: { page: 1, limit: 100 } });
+
+  return res.users
+    .filter((u) => u.role !== "USER" || (u.roles && u.roles.some((r) => r !== "USER")))
+    .map((u) => {
+      const assigned = mapBackendRoles(u.role, u.roles);
+      const primary = assigned[0] ?? "support_agent";
+      return {
+        id: u.id,
+        name: u.fullName,
+        email: u.email ?? "",
+        role: primary,
+        roles: assigned.length > 0 ? assigned : [primary],
+        status: "active",
+        lastActiveAt: u.createdAt,
+        twoFactorEnabled: true,
+      };
+    });
 }
 
-export function listSessions(): Promise<AdminSession[]> {
+export async function listSessions(): Promise<AdminSession[]> {
   if (USE_MOCKS) return delay(db.sessions);
-  return http<AdminSession[]>(endpoints.sessions);
+  const rows = await http<
+    Array<{ id: string; deviceFingerprint?: string | null; ipAddress?: string | null; lastActiveAt?: string; createdAt: string }>
+  >(endpoints.sessions);
+  return rows.map((s, idx) => ({
+    id: s.id,
+    device: s.deviceFingerprint ?? "Web session",
+    location: s.ipAddress ?? "—",
+    lastActiveAt: s.lastActiveAt ?? s.createdAt,
+    current: idx === 0,
+  }));
 }
 
 export function inviteAdministrator(input: InviteAdminInput): Promise<Administrator> {
@@ -44,10 +140,16 @@ export function inviteAdministrator(input: InviteAdminInput): Promise<Administra
     recordAudit({ event: "Administrator invited", category: "account_access", target: { id: admin.id, label: admin.name }, changes: [{ label: "Role", value: roleName[admin.role] }], reason: null });
     return delay(admin);
   }
-  return http<Administrator>(endpoints.invitations, { method: "POST", body: input });
+  return Promise.reject(
+    new ApiError("Invite staff by having them sign up first, then promote their role via Users.", 501),
+  );
 }
 
-export function changeAdministratorRole(id: string, role: Exclude<AdminRole, "super_admin">): Promise<Administrator> {
+export async function changeAdministratorRoles(
+  id: string,
+  nextRoles: Exclude<AdminRole, "super_admin">[],
+): Promise<Administrator> {
+  const unique = Array.from(new Set(nextRoles));
   if (USE_MOCKS) {
     const denied = forbidden("admins.manage");
     if (denied) return denied;
@@ -55,23 +157,47 @@ export function changeAdministratorRole(id: string, role: Exclude<AdminRole, "su
     if (!admin) return notFound("Administrator");
     if (admin.id === mockCurrentAdmin().id) return fail("You cannot change your own role.", 409, "self_change");
     const before = admin.role;
-    admin.role = role;
+    admin.role = unique[0];
+    admin.roles = unique;
     recordAudit({
       event: "Role changed",
       category: "account_access",
       target: { id: admin.id, label: admin.name },
       changes: [
         { label: "Role · before", value: roleName[before] },
-        { label: "Role · after", value: roleName[role] },
+        { label: "Role · after", value: unique.map((r) => roleName[r]).join(", ") },
       ],
       reason: null,
     });
     return delay(admin);
   }
-  return http<Administrator>(endpoints.administrator(id), { method: "PATCH", body: { role } });
+  const backendRoles = unique.map(toBackendRole);
+  const updated = await http<{
+    id: string;
+    fullName: string;
+    email: string | null;
+    role: string;
+    roles?: string[];
+    createdAt: string;
+  }>(endpoints.userRole(id), { method: "PATCH", body: { roles: backendRoles } });
+  const mapped = mapBackendRoles(updated.role, updated.roles);
+  return {
+    id: updated.id,
+    name: updated.fullName,
+    email: updated.email ?? "",
+    role: mapped[0] ?? unique[0],
+    roles: mapped.length > 0 ? mapped : unique,
+    status: "active",
+    lastActiveAt: updated.createdAt,
+    twoFactorEnabled: true,
+  };
 }
 
-export function removeAdministrator(id: string, reason: string): Promise<void> {
+export async function changeAdministratorRole(id: string, role: Exclude<AdminRole, "super_admin">): Promise<Administrator> {
+  return changeAdministratorRoles(id, [role]);
+}
+
+export async function removeAdministrator(id: string, reason: string): Promise<void> {
   if (USE_MOCKS) {
     const denied = forbidden("admins.manage") ?? requireReason(reason);
     if (denied) return denied;
@@ -85,5 +211,5 @@ export function removeAdministrator(id: string, reason: string): Promise<void> {
     recordAudit({ event: "Administrator removed", category: "account_access", target: { id: admin.id, label: admin.name }, changes: [{ label: "Sessions", value: "Revoked" }], reason: reason.trim() });
     return delay(undefined);
   }
-  return http<void>(endpoints.administrator(id), { method: "DELETE", body: { reason } });
+  await http(endpoints.userRole(id), { method: "PATCH", body: { role: "USER" } });
 }

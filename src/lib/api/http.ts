@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "./config";
+import { getActiveApiBaseUrl } from "./config";
 
 export class ApiError extends Error {
   constructor(
@@ -20,14 +20,23 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
 }
 
 let getAuthToken: () => string | null | undefined = () => null;
+let onUnauthorized: (() => void) | null = null;
 
-/** Register how to read the admin session token once auth exists. */
+/** Register how to read the admin session token for the active environment. */
 export function setAuthTokenGetter(getter: typeof getAuthToken) {
   getAuthToken = getter;
 }
 
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler;
+}
+
 function buildUrl(path: string, query?: Query) {
-  const url = new URL(`${API_BASE_URL}${path}`);
+  const baseUrl = getActiveApiBaseUrl();
+  if (!baseUrl) {
+    throw new ApiError("API base URL is not configured for the selected environment.", 500);
+  }
+  const url = new URL(`${baseUrl}${path}`);
   for (const [key, value] of Object.entries(query ?? {})) {
     for (const v of Array.isArray(value) ? value : [value]) {
       if (v !== undefined && v !== null && v !== "") url.searchParams.append(key, String(v));
@@ -50,13 +59,24 @@ export async function http<T>(path: string, { query, body, headers, ...init }: R
   });
 
   const text = await res.text();
-  const data = text ? safeJson(text) : undefined;
+  const raw = text ? safeJson(text) : undefined;
 
   if (!res.ok) {
-    const message = (data as { message?: string } | undefined)?.message ?? `Request failed with ${res.status}`;
-    throw new ApiError(message, res.status, data);
+    if (res.status === 401 && token && path !== "/auth/sign-in") {
+      onUnauthorized?.();
+    }
+    const message =
+      (raw as { message?: string | string[] } | undefined)?.message ??
+      `Request failed with ${res.status}`;
+    const formatted = Array.isArray(message) ? message.join("; ") : String(message);
+    throw new ApiError(formatted, res.status, raw);
   }
-  return data as T;
+
+  // Unwrap savantbackend's global `{ success: true, data: ... }` envelope automatically.
+  if (raw && typeof raw === "object" && "success" in raw && "data" in raw) {
+    return (raw as { data: T }).data;
+  }
+  return raw as T;
 }
 
 function safeJson(text: string): unknown {

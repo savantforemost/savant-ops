@@ -24,13 +24,20 @@ export interface ListParams {
 
 /* ---------- Session & roles ---------- */
 
-export type AdminRole = "super_admin" | "administrator" | "viewer";
+export type AdminRole =
+  | "super_admin"
+  | "finance_admin"
+  | "compliance_officer"
+  | "dispute_arbitrator"
+  | "support_agent";
 
 export interface CurrentAdmin {
   id: ID;
   name: string;
   email: string;
   role: AdminRole;
+  /** All RBAC roles assigned to this administrator (multi-role union). */
+  roles: AdminRole[];
 }
 
 /* ---------- Users ---------- */
@@ -291,6 +298,39 @@ export interface ListAuditParams extends ListParams {
 
 /* ---------- Settings ---------- */
 
+export interface TierLimitSetting {
+  maxSingleJobSubunits: string;
+  maxWindowTotalSubunits: string;
+}
+
+export interface CountryPricingSettings {
+  country: string;
+  currency: string;
+  standardCommissionBps: number;
+  proEliteCommissionBps: number;
+  certifiedCommissionBps: number;
+  lateCancellationFeeSubunits: string;
+  stepUpPayoutThresholdSubunits: string | null;
+  enforceKycSpendingLimits: boolean;
+  tierLimits: {
+    TIER_0_BASIC?: TierLimitSetting;
+    TIER_1_VERIFIED?: TierLimitSetting;
+    TIER_2_ENTERPRISE?: TierLimitSetting;
+  } | null;
+  updatedBy: string | null;
+  updatedAt: ISODate | null;
+}
+
+export interface UpdateCountryPricingSettingsInput {
+  standardCommissionBps?: number;
+  proEliteCommissionBps?: number;
+  certifiedCommissionBps?: number;
+  lateCancellationFeeSubunits?: string;
+  stepUpPayoutThresholdSubunits?: string | null;
+  enforceKycSpendingLimits?: boolean;
+  tierLimits?: CountryPricingSettings["tierLimits"];
+}
+
 export interface WorkspaceSettings {
   market: string;
   currency: string;
@@ -304,6 +344,7 @@ export interface Administrator {
   name: string;
   email: string;
   role: AdminRole;
+  roles?: AdminRole[];
   status: "active" | "invited";
   lastActiveAt: ISODate | null;
   twoFactorEnabled: boolean;

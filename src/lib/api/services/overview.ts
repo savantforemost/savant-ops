@@ -3,10 +3,75 @@ import { http } from "../http";
 import { db } from "../mock/db";
 import { delay, mockNow, paginate } from "../mock/utils";
 import type { ChartSeries, Job, ListParams, Overview, Paginated } from "../types";
+import { jobs as jobsResource } from "./records";
 
-export function getOverview(): Promise<Overview> {
+interface BackendOverview {
+  users: { total: number; suspended: number; byKycTier: Record<string, number> };
+  pros: { total: number; byStatus: Record<string, number> };
+  jobs: { total: number; byStatus: Record<string, number> };
+  disputes: { total: number; byStatus: Record<string, number> };
+  transactions: { total: number; byStatus: Record<string, number> };
+  generatedAt: string;
+}
+
+export async function getOverview(): Promise<Overview> {
   if (USE_MOCKS) return delay(computeOverview());
-  return http<Overview>(endpoints.overview);
+  const raw = await http<BackendOverview>(endpoints.overview);
+  const today = raw.generatedAt.slice(0, 10);
+  const verifiedPros = raw.pros.byStatus.VERIFIED ?? 0;
+  const draftPros = raw.pros.byStatus.DRAFT ?? 0;
+  const openRequests = (raw.jobs.byStatus.REQUESTED ?? 0) + (raw.jobs.byStatus.QUOTED ?? 0);
+  const awaitingPayment = raw.jobs.byStatus.PAYMENT_PENDING ?? 0;
+  const activeJobs = (raw.jobs.byStatus.FUNDED ?? 0) + (raw.jobs.byStatus.IN_PROGRESS ?? 0);
+  const openDisputes =
+    (raw.disputes.byStatus.OPENED ?? 0) +
+    (raw.disputes.byStatus.EVIDENCE_PERIOD ?? 0) +
+    (raw.disputes.byStatus.UNDER_REVIEW ?? 0);
+  const verifiedUsers = (raw.users.byKycTier.TIER_1_VERIFIED ?? 0) + (raw.users.byKycTier.TIER_2_ENTERPRISE ?? 0);
+  const unverifiedUsers = raw.users.byKycTier.TIER_0_BASIC ?? 0;
+
+  return {
+    period: { from: today, to: today },
+    metrics: {
+      registeredUsers: {
+        label: "Registered users",
+        value: raw.users.total,
+        caption: `${raw.users.suspended} suspended`,
+      },
+      verifiedProfessionals: {
+        label: "Verified professionals",
+        value: verifiedPros,
+        caption: `${raw.pros.total} total pro profiles`,
+      },
+      openRequests: {
+        label: "Open requests",
+        value: openRequests,
+        caption: `${activeJobs} funded / in progress`,
+      },
+      awaitingPayment: {
+        label: "Awaiting payment",
+        value: awaitingPayment,
+        caption: `${raw.jobs.total} total jobs`,
+      },
+    },
+    requestsAndOffers: [
+      { key: "requests", label: "Open requests", points: [{ date: today, value: openRequests }] },
+      { key: "active", label: "Active / Funded", points: [{ date: today, value: activeJobs }] },
+    ],
+    identityVerification: [
+      { key: "verified", label: "Verified (Tier 1+)", points: [{ date: today, value: verifiedUsers }] },
+      { key: "unverified", label: "Unverified (Tier 0)", points: [{ date: today, value: unverifiedUsers }] },
+    ],
+    openRequestsByType: [
+      { key: "open", label: "Open / Quoted", value: openRequests },
+      { key: "active", label: "Funded / Active", value: activeJobs },
+    ],
+    needsAttention: [
+      { key: "open-disputes", label: "Open disputes", count: openDisputes, href: "/disputes" },
+      { key: "incomplete-pros", label: "Draft Pro profiles", count: draftPros, href: "/professionals" },
+      { key: "awaiting-payment", label: "Awaiting payment", count: awaitingPayment, href: "/jobs" },
+    ],
+  };
 }
 
 /** Newest marketplace requests for the "Recent requests" screen. */
@@ -15,15 +80,14 @@ export function listRecentRequests(params: ListParams = {}): Promise<Paginated<J
     const recent = [...db.jobs].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3);
     return delay(paginate(recent, params));
   }
-  return http<Paginated<Job>>(endpoints.recentRequests, { query: { ...params } });
+  return jobsResource.list({ page: params.page ?? 1, pageSize: params.pageSize ?? 10, search: params.search });
 }
 
 /* ---------- Mock: calculate the overview from the mock records ---------- */
 
 const DAYS = 7;
-const lagosDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }); // YYYY-MM-DD
+const lagosDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" });
 
-/** The last seven calendar days (Lagos time), oldest first. */
 function lastWeek(): string[] {
   const today = mockNow().getTime();
   return Array.from({ length: DAYS }, (_, i) => lagosDay.format(new Date(today - (DAYS - 1 - i) * 86_400_000)));

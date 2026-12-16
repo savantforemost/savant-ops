@@ -7,12 +7,53 @@ import type { SearchResult } from "../types";
 
 const PER_TYPE = 4;
 
+interface BackendSearchResponse {
+  query: string;
+  users: Array<{ id: string; fullName: string; email: string | null; role: string }>;
+  pros: Array<{ id: string; businessName: string; status: string; country: string | null }>;
+  jobs: Array<{ id: string; jobCode: string; title: string; status: string }>;
+  transactions: Array<{ id: string; jobId: string; status: string; providerReference: string | null }>;
+}
+
 /** Search records by name or ID across the admin. */
-export function search(q: string, limit = 12): Promise<SearchResult[]> {
+export async function search(q: string, limit = 12): Promise<SearchResult[]> {
   const query = q.trim();
-  if (!query) return Promise.resolve([]);
+  if (!query) return [];
   if (USE_MOCKS) return delay(mockSearch(query).slice(0, limit), 150);
-  return http<SearchResult[]>(endpoints.search, { query: { q: query, limit } });
+
+  const perType = Math.max(2, Math.min(10, Math.ceil(limit / 4)));
+  const res = await http<BackendSearchResponse>(endpoints.search, {
+    query: { q: query, limit: perType },
+  });
+
+  const out: SearchResult[] = [
+    ...res.users.map((u) => ({
+      type: "user" as const,
+      id: u.id,
+      title: u.fullName,
+      subtitle: [u.email, u.role].filter(Boolean).join(" · "),
+    })),
+    ...res.pros.map((p) => ({
+      type: "professional" as const,
+      id: p.id,
+      title: p.businessName,
+      subtitle: [p.status, p.country].filter(Boolean).join(" · "),
+    })),
+    ...res.jobs.map((j) => ({
+      type: "job" as const,
+      id: j.id,
+      title: j.jobCode,
+      subtitle: `${j.title} · ${j.status}`,
+    })),
+    ...res.transactions.map((t) => ({
+      type: "transaction" as const,
+      id: t.id,
+      title: t.providerReference ?? t.id,
+      subtitle: `Job ${t.jobId} · ${t.status}`,
+    })),
+  ];
+
+  return out.slice(0, limit);
 }
 
 function mockSearch(q: string): SearchResult[] {
@@ -24,8 +65,7 @@ function mockSearch(q: string): SearchResult[] {
     (u) => [u.name, u.id, u.email],
     (u) => ({ type: "user", id: u.id, title: u.name, subtitle: [u.id, u.location].filter(Boolean).join(" · ") }),
   );
-  // The Viewer role can only search the users assigned to it.
-  if (mockCurrentAdmin().role === "viewer") return users;
+  if (mockCurrentAdmin().role === "support_agent") return users;
 
   return [
     ...users,

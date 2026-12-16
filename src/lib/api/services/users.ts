@@ -1,11 +1,47 @@
 import { endpoints, USE_MOCKS } from "../config";
-import { http } from "../http";
+import { ApiError, http } from "../http";
 import { db } from "../mock/db";
 import { forbidden, recordAudit, requireReason } from "../mock/guard";
 import { delay, fail, inList, matches, nextId, notFound, nowIso, paginate } from "../mock/utils";
 import type { CreateUserInput, DeleteUserInput, ListUsersParams, Paginated, User } from "../types";
 
-export function listUsers(params: ListUsersParams = {}): Promise<Paginated<User>> {
+interface BackendUser {
+  id: string;
+  fullName: string;
+  email: string | null;
+  phoneNumber: string | null;
+  avatarUrl?: string | null;
+  country: string;
+  kycTier: string;
+  role: string;
+  isSuspended: boolean;
+  suspensionReason?: string | null;
+  createdAt: string;
+}
+
+function mapBackendUser(u: BackendUser): User {
+  const identityStatus = u.kycTier !== "TIER_0_BASIC" ? "verified" : "not_started";
+  const status = u.isSuspended ? "suspended" : identityStatus === "verified" ? "verified" : "active";
+  const maskedPhone = u.phoneNumber ? `•••${u.phoneNumber.slice(-4)}` : u.email ?? "—";
+  return {
+    id: u.id,
+    name: u.fullName,
+    email: u.email ?? "",
+    avatarUrl: u.avatarUrl ?? undefined,
+    contact: maskedPhone,
+    status,
+    accountStatus: u.isSuspended ? "suspended" : "active",
+    identityStatus,
+    suspensionReason: u.suspensionReason ?? null,
+    location: null,
+    market: u.country,
+    joinedAt: u.createdAt,
+    openRequests: 0,
+    professionalProfileId: null,
+  };
+}
+
+export async function listUsers(params: ListUsersParams = {}): Promise<Paginated<User>> {
   if (USE_MOCKS) {
     const items = db.users.filter(
       (u) =>
@@ -16,15 +52,43 @@ export function listUsers(params: ListUsersParams = {}): Promise<Paginated<User>
     );
     return delay(paginate(items, params));
   }
-  return http<Paginated<User>>(endpoints.users, { query: { ...params } });
+
+  const page = params.page ?? 1;
+  const pageSize = params.pageSize ?? 20;
+  const res = await http<{ page: number; limit: number; total: number; users: BackendUser[] }>(endpoints.users, {
+    query: { page, limit: pageSize, search: params.search },
+  });
+  let items = res.users.map(mapBackendUser);
+  if (params.status?.length) items = items.filter((u) => inList(params.status, u.status));
+  if (params.identityStatus?.length) items = items.filter((u) => inList(params.identityStatus, u.identityStatus));
+  return { items, total: res.total, page: res.page, pageSize: res.limit };
 }
 
-export function getUser(id: string): Promise<User> {
+export async function getUser(id: string): Promise<User> {
   if (USE_MOCKS) {
     const user = db.users.find((u) => u.id === id);
     return user ? delay(user) : notFound("User");
   }
-  return http<User>(endpoints.user(id));
+  const res = await http<{
+    profile: BackendUser;
+    addresses: Array<{ city?: string | null; state?: string | null }>;
+    verifications: Array<{ outcome?: string | null }>;
+  }>(endpoints.user(id));
+  const mapped = mapBackendUser(res.profile);
+  const firstAddr = res.addresses?.[0];
+  if (firstAddr) {
+    mapped.location = [firstAddr.city, firstAddr.state].filter(Boolean).join(", ") || null;
+  }
+  const latestOutcome = res.verifications?.[0]?.outcome;
+  if (mapped.identityStatus !== "verified" && latestOutcome) {
+    mapped.identityStatus =
+      latestOutcome === "PASSED"
+        ? "verified"
+        : latestOutcome === "FAILED"
+          ? "failed"
+          : "pending";
+  }
+  return mapped;
 }
 
 export function createUser(input: CreateUserInput): Promise<User> {
@@ -54,10 +118,12 @@ export function createUser(input: CreateUserInput): Promise<User> {
     recordAudit({ event: "User created", category: "account_access", target: { id: user.id, label: user.name }, changes: [{ label: "Account type", value: "Customer" }], reason: null });
     return delay(user);
   }
-  return http<User>(endpoints.users, { method: "POST", body: input });
+  return Promise.reject(
+    new ApiError("Admin user creation is not enabled on the backend; users register via the mobile app.", 501),
+  );
 }
 
-export function suspendUser(id: string, reason: string): Promise<User> {
+export async function suspendUser(id: string, reason: string): Promise<User> {
   if (USE_MOCKS) {
     const denied = forbidden("accounts.suspend") ?? requireReason(reason);
     if (denied) return denied;
@@ -78,10 +144,11 @@ export function suspendUser(id: string, reason: string): Promise<User> {
     });
     return delay(user);
   }
-  return http<User>(endpoints.suspendUser(id), { method: "POST", body: { reason } });
+  await http(endpoints.suspendUser(id), { method: "POST", body: { reason } });
+  return getUser(id);
 }
 
-export function restoreUser(id: string, reason: string): Promise<User> {
+export async function restoreUser(id: string, reason: string): Promise<User> {
   if (USE_MOCKS) {
     const denied = forbidden("accounts.suspend") ?? requireReason(reason);
     if (denied) return denied;
@@ -102,7 +169,8 @@ export function restoreUser(id: string, reason: string): Promise<User> {
     });
     return delay(user);
   }
-  return http<User>(endpoints.restoreUser(id), { method: "POST", body: { reason } });
+  await http(endpoints.restoreUser(id), { method: "POST", body: {} });
+  return getUser(id);
 }
 
 export function deleteUser(id: string, input: DeleteUserInput): Promise<void> {
@@ -119,5 +187,7 @@ export function deleteUser(id: string, input: DeleteUserInput): Promise<void> {
     recordAudit({ event: "User deleted", category: "account_access", target: { id: user.id, label: user.name }, changes: [], reason: input.reason.trim() });
     return delay(undefined);
   }
-  return http<void>(endpoints.user(id), { method: "DELETE", body: input });
+  return Promise.reject(
+    new ApiError("Hard-deleting accounts is disabled for financial audit compliance; suspend the account instead.", 501),
+  );
 }

@@ -7,15 +7,24 @@ import { roleDescription, roleTitle } from "@/lib/permissions";
 
 type AssignableRole = InviteAdminInput["role"];
 
-const roleOptions = (["administrator", "viewer"] as const).map((value) => ({
+const ASSIGNABLE_ROLES: AssignableRole[] = [
+  "finance_admin",
+  "compliance_officer",
+  "dispute_arbitrator",
+  "support_agent",
+];
+
+const roleOptions = ASSIGNABLE_ROLES.map((value) => ({
   value,
   label: roleTitle[value],
   description: roleDescription[value],
 }));
 
 const roleHint: Record<AssignableRole, string> = {
-  administrator: "Review accounts and suspend or restore access. No team management or deletion.",
-  viewer: "Read-only access to assigned marketplace records.",
+  finance_admin: roleDescription.finance_admin,
+  compliance_officer: roleDescription.compliance_officer,
+  dispute_arbitrator: roleDescription.dispute_arbitrator,
+  support_agent: roleDescription.support_agent,
 };
 
 interface DialogProps {
@@ -51,10 +60,7 @@ export function InviteAdminDialog(props: DialogProps) {
       submit={(v) => api.settings.inviteAdministrator({ name: v.name, email: v.email, role: v.role as AssignableRole })}
       success={(admin) => ({
         title: "Invitation sent",
-        description:
-          admin.role === "viewer"
-            ? `${admin.name} has been invited with read-only access. Access begins after invitation acceptance.`
-            : `${admin.name} has been invited to join Savant administration. Access is pending invitation acceptance.`,
+        description: `${admin.name} has been invited as ${roleTitle[admin.role]}.`,
       })}
       failureTitle="Invitation not sent"
     />
@@ -62,34 +68,50 @@ export function InviteAdminDialog(props: DialogProps) {
 }
 
 export function ChangeRoleDialog({ admin, ...props }: DialogProps & { admin: Administrator }) {
-  const current = admin.role === "super_admin" ? "" : admin.role;
+  const initialRoles = (admin.roles ?? [admin.role]).filter((r): r is AssignableRole => r !== "super_admin");
   return (
     <ActionDialog
       {...props}
-      title="Change role"
-      description={`Update access for ${admin.name}.`}
-      initialValues={{ role: current as AssignableRole | "" }}
+      title="Assign roles"
+      description={`Select one or more RBAC roles for ${admin.name}. They will only see pages granted by their assigned roles.`}
+      initialValues={{ selected: initialRoles }}
       fields={(v, set) => (
-        <Select
-          label="Role"
-          placeholder="Select role"
-          value={v.role}
-          options={roleOptions}
-          hint={v.role === "viewer" ? "Remove edit permissions and retain read-only access." : v.role ? roleHint[v.role] : undefined}
-          onChange={(role) => set({ role })}
-        />
+        <div className="space-y-2.5">
+          {ASSIGNABLE_ROLES.map((r) => {
+            const checked = v.selected.includes(r);
+            return (
+              <label
+                key={r}
+                className="flex cursor-pointer items-start gap-3 rounded-card border border-border bg-surface p-3 hover:bg-muted"
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => {
+                    const next = e.target.checked
+                      ? [...v.selected, r]
+                      : v.selected.filter((x) => x !== r);
+                    set({ selected: next });
+                  }}
+                  className="mt-0.5 size-4 accent-brand"
+                />
+                <span className="min-w-0">
+                  <span className="block text-ui font-medium text-fg">{roleTitle[r]}</span>
+                  <span className="mt-0.5 block text-caption text-fg-muted">{roleDescription[r]}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
       )}
-      isValid={(v) => v.role !== "" && v.role !== admin.role}
-      confirmLabel="Save role"
-      submit={(v) => api.settings.changeAdministratorRole(admin.id, v.role as AssignableRole)}
+      isValid={(v) => v.selected.length > 0}
+      confirmLabel="Save roles"
+      submit={(v) => api.settings.changeAdministratorRoles(admin.id, v.selected)}
       success={(updated) => ({
-        title: "Role updated",
-        description:
-          updated.role === "viewer"
-            ? `${updated.name} now has read-only access. Previous edit permissions have been revoked.`
-            : `${updated.name} can now review accounts and suspend or restore access.`,
+        title: "Roles updated",
+        description: `${updated.name} now has: ${(updated.roles ?? [updated.role]).map((r) => roleTitle[r]).join(", ")}.`,
       })}
-      failureTitle="Could not update role"
+      failureTitle="Could not update roles"
     />
   );
 }

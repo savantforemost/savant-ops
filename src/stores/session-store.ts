@@ -2,33 +2,82 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { DEFAULT_API_ENV, setActiveEnv, type ApiEnv } from "@/lib/api/config";
+import { setAuthTokenGetter, setUnauthorizedHandler } from "@/lib/api/http";
 import { setMockRole as applyMockRole } from "@/lib/api/mock/session";
 import type { AdminRole } from "@/lib/api/types";
 
-/**
- * Mock-only: which role the signed-in admin previews while there is no auth.
- * With the real API the role comes from GET /admin/me (see SessionProvider).
- */
 interface SessionState {
+  /** Mock-only role preview. */
   mockRole: AdminRole;
   setMockRole: (role: AdminRole) => void;
+
+  /** Active backend environment (staging vs production). */
+  apiEnv: ApiEnv;
+  setApiEnv: (env: ApiEnv) => void;
+
+  /** Isolated access tokens per environment so staging & prod sessions never mix. */
+  tokens: Record<ApiEnv, string | null>;
+  setToken: (env: ApiEnv, token: string | null) => void;
+  signOut: () => void;
+
+  /** Hydrated flag so we don't flash login before reading persisted session. */
+  hydrated: boolean;
+  setHydrated: (v: boolean) => void;
 }
 
 export const useSessionStore = create<SessionState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       mockRole: "super_admin",
       setMockRole: (role) => {
         applyMockRole(role);
         set({ mockRole: role });
       },
+
+      apiEnv: DEFAULT_API_ENV,
+      setApiEnv: (env) => {
+        setActiveEnv(env);
+        set({ apiEnv: env });
+      },
+
+      tokens: { staging: null, production: null },
+      setToken: (env, token) =>
+        set((s) => ({
+          tokens: { ...s.tokens, [env]: token },
+        })),
+      signOut: () =>
+        set((s) => ({
+          tokens: { ...s.tokens, [s.apiEnv]: null },
+        })),
+
+      hydrated: false,
+      setHydrated: (hydrated) => set({ hydrated }),
     }),
     {
-      name: "savant-admin-session",
+      name: "savant-admin-session-v2",
       skipHydration: true,
+      partialize: (s) => ({
+        mockRole: s.mockRole,
+        apiEnv: s.apiEnv,
+        tokens: s.tokens,
+      }),
       onRehydrateStorage: () => (state) => {
-        if (state) applyMockRole(state.mockRole);
+        if (state) {
+          applyMockRole(state.mockRole);
+          setActiveEnv(state.apiEnv);
+          state.setHydrated(true);
+        }
       },
     },
   ),
 );
+
+setAuthTokenGetter(() => {
+  const s = useSessionStore.getState();
+  return s.tokens[s.apiEnv];
+});
+
+setUnauthorizedHandler(() => {
+  useSessionStore.getState().signOut();
+});

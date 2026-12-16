@@ -6,7 +6,91 @@ import { mockCurrentAdmin } from "../mock/session";
 import { delay, fail, inList, matches, notFound, nowIso, paginate } from "../mock/utils";
 import type { ListProfessionalsParams, Paginated, Professional } from "../types";
 
-export function listProfessionals(params: ListProfessionalsParams = {}): Promise<Paginated<Professional>> {
+interface BackendProSummary {
+  id: string;
+  userId: string;
+  businessName: string;
+  status: string;
+  country: string | null;
+  city: string | null;
+  state: string | null;
+  isSavantCertified: boolean;
+  createdAt: string;
+}
+
+interface BackendProDetail {
+  id: string;
+  userId: string;
+  businessName: string;
+  profilePhotoUrl?: string | null;
+  status: string;
+  city?: string | null;
+  state?: string | null;
+  location?: { lat: number; lng: number } | null;
+  accountNumberMasked?: string | null;
+  isSavantCertified: boolean;
+  savantCertifiedAt?: string | null;
+  savantCertifiedByAdminId?: string | null;
+  services?: Array<{ serviceName: string }>;
+  createdAt: string;
+}
+
+function mapProSummary(p: BackendProSummary): Professional {
+  const isVerified = p.status === "VERIFIED";
+  const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
+  return {
+    id: p.id,
+    userId: p.userId,
+    name: p.businessName,
+    service: "—",
+    area: p.city ?? "—",
+    city: p.state ?? p.country ?? "—",
+    status: isVerified ? "verified" : "draft",
+    tier,
+    checklist: {
+      tradeService: isVerified,
+      serviceArea: Boolean(p.city || isVerified),
+      identityCheck: isVerified,
+      payoutAccount: isVerified,
+    },
+    commission: p.isSavantCertified ? 20 : 15,
+    certification: p.isSavantCertified ? { grantedBy: "Super admin", grantedAt: p.createdAt } : null,
+    activity: [],
+  };
+}
+
+function mapProDetail(p: BackendProDetail): Professional {
+  const isVerified = p.status === "VERIFIED";
+  const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
+  const primaryService = p.services?.[0]?.serviceName ?? "—";
+  return {
+    id: p.id,
+    userId: p.userId,
+    name: p.businessName,
+    avatarUrl: p.profilePhotoUrl ?? undefined,
+    service: primaryService,
+    area: p.city ?? "—",
+    city: p.state ?? "—",
+    status: isVerified ? "verified" : "draft",
+    tier,
+    checklist: {
+      tradeService: (p.services?.length ?? 0) > 0,
+      serviceArea: Boolean(p.location),
+      identityCheck: isVerified,
+      payoutAccount: Boolean(p.accountNumberMasked),
+    },
+    commission: p.isSavantCertified ? 20 : 15,
+    certification: p.isSavantCertified
+      ? {
+          grantedBy: p.savantCertifiedByAdminId ?? "Super admin",
+          grantedAt: p.savantCertifiedAt ?? p.createdAt,
+        }
+      : null,
+    activity: [],
+  };
+}
+
+export async function listProfessionals(params: ListProfessionalsParams = {}): Promise<Paginated<Professional>> {
   if (USE_MOCKS) {
     const items = db.professionals.filter(
       (p) =>
@@ -18,19 +102,36 @@ export function listProfessionals(params: ListProfessionalsParams = {}): Promise
     );
     return delay(paginate(items, params));
   }
-  return http<Paginated<Professional>>(endpoints.professionals, { query: { ...params } });
+
+  const page = params.page ?? 1;
+  const pageSize = params.pageSize ?? 20;
+  const statusFilter =
+    params.status?.length === 1 ? (params.status[0] === "verified" ? "VERIFIED" : "DRAFT") : undefined;
+  const certifiedFilter =
+    params.tier?.length === 1 && params.tier[0] === "savant_certified" ? "true" : undefined;
+
+  const res = await http<{ items: BackendProSummary[]; total: number; page: number; limit: number }>(
+    endpoints.professionals,
+    {
+      query: { page, limit: pageSize, status: statusFilter, certified: certifiedFilter, search: params.search },
+    },
+  );
+  let items = res.items.map(mapProSummary);
+  if (params.tier?.length) items = items.filter((p) => inList(params.tier, p.tier));
+  return { items, total: res.total, page: res.page, pageSize: res.limit };
 }
 
-export function getProfessional(id: string): Promise<Professional> {
+export async function getProfessional(id: string): Promise<Professional> {
   if (USE_MOCKS) {
     const pro = db.professionals.find((p) => p.id === id);
     return pro ? delay(pro) : notFound("Professional");
   }
-  return http<Professional>(endpoints.professional(id));
+  const detail = await http<BackendProDetail>(endpoints.professional(id));
+  return mapProDetail(detail);
 }
 
 /** SUPER_ADMIN only; the professional must already be VERIFIED. */
-export function grantCertification(id: string, reason: string): Promise<Professional> {
+export async function grantCertification(id: string, reason: string): Promise<Professional> {
   if (USE_MOCKS) {
     const denied = forbidden("certification.manage") ?? requireReason(reason);
     if (denied) return denied;
@@ -58,10 +159,11 @@ export function grantCertification(id: string, reason: string): Promise<Professi
     });
     return delay(pro);
   }
-  return http<Professional>(endpoints.certification(id), { method: "POST", body: { reason } });
+  await http(endpoints.certification(id), { method: "PATCH" });
+  return getProfessional(id);
 }
 
-export function revokeCertification(id: string, reason: string): Promise<Professional> {
+export async function revokeCertification(id: string, reason: string): Promise<Professional> {
   if (USE_MOCKS) {
     const denied = forbidden("certification.manage") ?? requireReason(reason);
     if (denied) return denied;
@@ -87,5 +189,6 @@ export function revokeCertification(id: string, reason: string): Promise<Profess
     });
     return delay(pro);
   }
-  return http<Professional>(endpoints.certification(id), { method: "DELETE", body: { reason } });
+  await http(endpoints.certification(id), { method: "DELETE" });
+  return getProfessional(id);
 }
