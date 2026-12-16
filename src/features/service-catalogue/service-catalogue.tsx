@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
-import { TextInput } from "@/components/ui/field";
+import { Select, TextInput } from "@/components/ui/field";
 import { KeyValueCard } from "@/components/ui/key-value-card";
 import { optionsOf, serviceStatus } from "@/config/statuses";
 import { useApi } from "@/hooks/use-api";
@@ -37,10 +37,45 @@ export function ServiceCatalogueView() {
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CatalogCategory | null>(null);
+  const [managingCatId, setManagingCatId] = useState<string | null>(null);
+  const [selectedServiceToLink, setSelectedServiceToLink] = useState("");
+  const [linkingBusy, setLinkingBusy] = useState(false);
+
   const { data: categories, refetch: refetchCategories } = useApi(
-    () => (categoriesOpen ? api.categories.list() : Promise.resolve([])),
-    [categoriesOpen],
+    () => (categoriesOpen || adding ? api.categories.list() : Promise.resolve([])),
+    [categoriesOpen, adding],
   );
+  const { data: managingCat, refetch: refetchManagingCat } = useApi(
+    () => (managingCatId ? api.categories.getWithServices(managingCatId) : Promise.resolve(null)),
+    [managingCatId],
+  );
+  const { data: allServicesPage } = useApi(
+    () => (managingCatId ? api.services.list({ page: 1, pageSize: 200 }) : Promise.resolve(null)),
+    [managingCatId],
+  );
+
+  async function handleLinkService() {
+    if (!managingCatId || !selectedServiceToLink) return;
+    setLinkingBusy(true);
+    try {
+      await api.categories.linkService(managingCatId, selectedServiceToLink);
+      setSelectedServiceToLink("");
+      refetchManagingCat();
+    } finally {
+      setLinkingBusy(false);
+    }
+  }
+
+  async function handleUnlinkService(serviceId: string) {
+    if (!managingCatId) return;
+    setLinkingBusy(true);
+    try {
+      await api.categories.unlinkService(managingCatId, serviceId);
+      refetchManagingCat();
+    } finally {
+      setLinkingBusy(false);
+    }
+  }
 
   return (
     <>
@@ -92,20 +127,83 @@ export function ServiceCatalogueView() {
             {!categories || categories.length === 0 ? (
               <p className="text-body-sm text-fg-muted">No categories found yet.</p>
             ) : (
-              categories.map((cat) => (
-                <div
-                  key={cat.id}
-                  className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-ui font-medium text-fg">{cat.name}</p>
-                    <p className="truncate text-caption text-fg-muted">{cat.slug}</p>
+              categories.map((cat) => {
+                const isExpanded = managingCatId === cat.id;
+                const linkedIds = new Set((managingCat?.services ?? []).map((s) => s.id));
+                const availableServices = (allServicesPage?.items ?? []).filter((s) => !linkedIds.has(s.id));
+                return (
+                  <div
+                    key={cat.id}
+                    className="space-y-3 rounded-card border border-border bg-surface px-4 py-3"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-ui font-medium text-fg">{cat.name}</p>
+                        <p className="truncate text-caption text-fg-muted">{cat.slug}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Button
+                          variant={isExpanded ? "primary" : "neutral"}
+                          size="md"
+                          onClick={() => {
+                            setManagingCatId(isExpanded ? null : cat.id);
+                            setSelectedServiceToLink("");
+                          }}
+                        >
+                          Services
+                        </Button>
+                        <Button variant="neutral" size="md" onClick={() => setEditingCategory(cat)}>
+                          Rename
+                        </Button>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="space-y-3 border-t border-border pt-3">
+                        <div className="flex items-end gap-2">
+                          <div className="min-w-0 flex-1">
+                            <Select
+                              label="Add service to category"
+                              placeholder={availableServices.length ? "Select a service…" : "All services already linked"}
+                              value={selectedServiceToLink}
+                              options={availableServices.map((s) => ({ value: s.id, label: s.name }))}
+                              onChange={setSelectedServiceToLink}
+                            />
+                          </div>
+                          <Button
+                            variant="primary"
+                            size="md"
+                            disabled={!selectedServiceToLink || linkingBusy}
+                            onClick={() => void handleLinkService()}
+                          >
+                            Add
+                          </Button>
+                        </div>
+
+                        {!managingCat?.services.length ? (
+                          <p className="text-caption text-fg-muted">No services linked to this category yet.</p>
+                        ) : (
+                          <div className="divide-y divide-border rounded-card border border-border">
+                            {managingCat.services.map((svc) => (
+                              <div key={svc.id} className="flex items-center justify-between gap-2 px-3 py-2 text-caption">
+                                <span className="truncate text-fg">{svc.name}</span>
+                                <button
+                                  type="button"
+                                  disabled={linkingBusy}
+                                  onClick={() => void handleUnlinkService(svc.id)}
+                                  className="shrink-0 font-medium text-danger hover:underline disabled:opacity-50"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <Button variant="neutral" size="md" onClick={() => setEditingCategory(cat)}>
-                    Rename
-                  </Button>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -189,7 +287,7 @@ export function ServiceCatalogueView() {
           onClose={() => setAdding(false)}
           title="Add trade service"
           description="Create a new service in the catalogue. Set price floor to 0 to allow any amount."
-          initialValues={{ name: "", slug: "", priceFloorNaira: "0" }}
+          initialValues={{ name: "", slug: "", priceFloorNaira: "0", categoryId: "" }}
           fields={(v, set) => (
             <>
               <TextInput
@@ -210,6 +308,13 @@ export function ServiceCatalogueView() {
                 onChange={(e) => set({ slug: e.target.value })}
                 required
               />
+              <Select
+                label="Category (optional)"
+                placeholder="Choose a category…"
+                value={v.categoryId}
+                options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                onChange={(categoryId) => set({ categoryId })}
+              />
               <TextInput
                 label="Minimum price floor (NGN)"
                 type="number"
@@ -222,13 +327,17 @@ export function ServiceCatalogueView() {
           )}
           isValid={(v) => v.name.trim().length >= 2 && /^[a-z0-9-]+$/.test(v.slug.trim()) && Number(v.priceFloorNaira) >= 0}
           confirmLabel="Create service"
-          submit={(v) =>
-            api.services.create({
+          submit={async (v) => {
+            const created = await api.services.create({
               name: v.name.trim(),
               slug: v.slug.trim(),
               minLaborSubunits: String(Math.round(Number(v.priceFloorNaira || "0") * 100)),
-            })
-          }
+            });
+            if (v.categoryId) {
+              await api.categories.linkService(v.categoryId, created.id);
+            }
+            return created;
+          }}
           success={(s) => ({
             title: "Service created",
             description: `${s.name} is now active in the catalogue.`,

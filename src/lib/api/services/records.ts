@@ -285,6 +285,10 @@ export interface CatalogCategory {
   isActive?: boolean;
 }
 
+export interface CatalogCategoryWithServices extends CatalogCategory {
+  services: Array<{ id: string; name: string; slug: string }>;
+}
+
 export const categories = {
   async list(): Promise<CatalogCategory[]> {
     if (USE_MOCKS) {
@@ -294,6 +298,13 @@ export const categories = {
     }
     const raw = await http<CatalogCategory[] | { items: CatalogCategory[] }>(endpoints.categories);
     return Array.isArray(raw) ? raw : (raw.items ?? []);
+  },
+  async getWithServices(id: string): Promise<CatalogCategoryWithServices> {
+    if (USE_MOCKS) {
+      return delay({ id, name: id, slug: id, services: [] });
+    }
+    const raw = await http<CatalogCategoryWithServices>(endpoints.category(id));
+    return { ...raw, services: raw.services ?? [] };
   },
   async create(input: { name: string; slug: string; description?: string }): Promise<CatalogCategory> {
     if (USE_MOCKS) {
@@ -306,6 +317,19 @@ export const categories = {
       return delay({ id, name: input.name ?? "Category", slug: id, description: input.description, isActive: input.isActive ?? true });
     }
     return http<CatalogCategory>(endpoints.category(id), { method: "PATCH", body: input });
+  },
+  async linkService(categoryId: string, serviceId: string): Promise<{ success: boolean; message: string }> {
+    if (USE_MOCKS) return delay({ success: true, message: "Linked" });
+    return http(`${endpoints.category(categoryId)}/services`, {
+      method: "POST",
+      body: { serviceId },
+    });
+  },
+  async unlinkService(categoryId: string, serviceId: string): Promise<{ success: boolean; message: string }> {
+    if (USE_MOCKS) return delay({ success: true, message: "Unlinked" });
+    return http(`${endpoints.category(categoryId)}/services/${encodeURIComponent(serviceId)}`, {
+      method: "DELETE",
+    });
   },
 };
 
