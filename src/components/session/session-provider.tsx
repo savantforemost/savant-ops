@@ -20,6 +20,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const apiEnv = useSessionStore((s) => s.apiEnv);
   const token = useSessionStore((s) => s.tokens[s.apiEnv]);
   const hydrated = useSessionStore((s) => s.hydrated);
+  const signOut = useSessionStore((s) => s.signOut);
   const invalidate = useDataStore((s) => s.invalidate);
 
   useEffect(() => {
@@ -32,13 +33,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [apiEnv, token, hydrated, invalidate]);
 
   const shouldFetch = USE_MOCKS || (hydrated && !!token);
-  const { data } = useApi(
+  const { data, error, isLoading } = useApi(
     () => (shouldFetch ? api.session.getCurrentAdmin() : Promise.resolve(null)),
     [mockRole, apiEnv, token, shouldFetch],
   );
 
-  if (!USE_MOCKS && hydrated && !token) {
-    return <AdminLogin />;
+  // If the stored token is expired, revoked, or belongs to a non-admin account, wipe it immediately.
+  useEffect(() => {
+    if (!USE_MOCKS && hydrated && token && error) {
+      signOut();
+    }
+  }, [hydrated, token, error, signOut]);
+
+  if (!USE_MOCKS) {
+    // Wait for store hydration before rendering anything — prevents any shell flash.
+    if (!hydrated) {
+      return <div className="min-h-dvh bg-canvas" />;
+    }
+    // No token or verification failed (expired / non-admin) -> strictly render login only.
+    if (!token || error) {
+      return <AdminLogin />;
+    }
+    // Never mount the admin layout until /users/me has confirmed valid administrator roles.
+    if (isLoading || !data || data.roles.length === 0) {
+      return (
+        <div className="flex min-h-dvh items-center justify-center bg-canvas text-ui text-fg-muted">
+          Verifying administrator session…
+        </div>
+      );
+    }
   }
 
   return <SessionContext value={data ?? null}>{children}</SessionContext>;

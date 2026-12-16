@@ -59,38 +59,34 @@ export function AdminLogin() {
           </div>
         </div>
 
-        <div className="mt-6">
-          <p className="text-caption font-medium text-fg-muted">Environment</p>
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-control bg-muted p-1">
-            {envs.map((item) => {
-              const disabled = !ENV_API_URLS[item.value];
-              const active = apiEnv === item.value;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    setApiEnv(item.value);
-                    setError(null);
-                  }}
-                  className={cn(
-                    "h-8 rounded-card text-ui font-medium transition-colors",
-                    active && item.value === "production" && "bg-danger text-white",
-                    active && item.value === "staging" && "bg-surface text-fg shadow-xs",
-                    !active && "text-fg-muted hover:text-fg",
-                    disabled && "cursor-not-allowed opacity-40",
-                  )}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+        {ENV_API_URLS.staging && ENV_API_URLS.production && (
+          <div className="mt-6">
+            <p className="text-caption font-medium text-fg-muted">Environment</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-control bg-muted p-1">
+              {envs.map((item) => {
+                const active = apiEnv === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => {
+                      setApiEnv(item.value);
+                      setError(null);
+                    }}
+                    className={cn(
+                      "h-8 rounded-card text-ui font-medium transition-colors",
+                      active && item.value === "production" && "bg-danger text-white",
+                      active && item.value === "staging" && "bg-surface text-fg shadow-xs",
+                      !active && "text-fg-muted hover:text-fg",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <p className="mt-1.5 truncate text-caption text-fg-muted">
-            API: {ENV_API_URLS[apiEnv] || "Not configured in .env.local"}
-          </p>
-        </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
