@@ -6,6 +6,7 @@ import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
 import { useCan } from "@/components/session/session-provider";
 import { ActionDialog } from "@/components/ui/action-dialog";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -17,7 +18,17 @@ import { api, type IdentityCheck } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 
 const columns: Column<IdentityCheck>[] = [
-  { key: "account", header: "Account", width: "w-52.5", cell: (c) => c.subjectName },
+  {
+    key: "account",
+    header: "Account",
+    width: "w-52.5",
+    cell: (c) => (
+      <span className="flex items-center gap-2">
+        <Avatar name={c.subjectName} src={c.subjectAvatarUrl} />
+        <span className="truncate">{c.subjectName}</span>
+      </span>
+    ),
+  },
   { key: "id", header: "Reference", width: "w-38.5", cell: (c) => c.id },
   { key: "method", header: "Method", width: "w-32.5", cell: (c) => c.method },
   { key: "result", header: "Result", width: "w-37.5", cell: (c) => <Badge {...identityResult[c.result]} /> },

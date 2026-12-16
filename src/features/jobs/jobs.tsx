@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Callout } from "@/components/ui/callout";
 import type { Column } from "@/components/ui/data-table";
@@ -15,7 +16,17 @@ import { formatDateTime, formatNaira } from "@/lib/format";
 const columns: Column<Job>[] = [
   { key: "id", header: "Job ID", width: "w-31", cell: (j) => j.id },
   { key: "service", header: "Service", width: "w-48.5", cell: (j) => j.service },
-  { key: "client", header: "Client", width: "w-42.5", cell: (j) => j.clientName },
+  {
+    key: "client",
+    header: "Client",
+    width: "w-42.5",
+    cell: (j) => (
+      <span className="flex items-center gap-2">
+        <Avatar name={j.clientName} src={j.clientAvatarUrl} />
+        <span className="truncate">{j.clientName}</span>
+      </span>
+    ),
+  },
   { key: "booking", header: "Booking", width: "w-35", cell: (j) => bookingLabel[j.bookingType] },
   { key: "status", header: "Status", width: "w-47.5", cell: (j) => <Badge {...jobStatus[j.status]} /> },
   { key: "updated", header: "Updated", width: "w-35", cell: (j) => formatDateTime(j.updatedAt) },

@@ -35,6 +35,7 @@ interface BackendKycItem {
   id: string;
   userId?: string;
   userFullName?: string | null;
+  userAvatarUrl?: string | null;
   country: string;
   idType: string;
   provider: string;
@@ -51,6 +52,7 @@ function mapKyc(c: BackendKycItem): IdentityCheck {
     id: c.id,
     subjectId: c.userId ?? "—",
     subjectName: c.userFullName || (c.userId ? `User ${c.userId.slice(0, 8)}` : "Unknown"),
+    subjectAvatarUrl: c.userAvatarUrl ?? undefined,
     method: c.idType === "BVN" ? "BVN" : "NIN",
     result,
     providerStatus,
@@ -123,6 +125,8 @@ interface BackendJob {
   status: string;
   country?: string | null;
   clientId: string;
+  clientName?: string | null;
+  clientAvatarUrl?: string | null;
   proId?: string | null;
   totalAmountSubunits?: string | null;
   laborAmountSubunits?: string | null;
@@ -148,7 +152,8 @@ function mapJob(j: BackendJob): Job {
     id: j.id,
     service: `${j.jobCode} · ${j.title}`,
     clientId: j.clientId,
-    clientName: `Client ${j.clientId.slice(0, 8)}`,
+    clientName: j.clientName || `Client ${j.clientId.slice(0, 8)}`,
+    clientAvatarUrl: j.clientAvatarUrl ?? undefined,
     targetProfessional: j.proId ? `Pro ${j.proId.slice(0, 8)}` : null,
     bookingType: j.proId ? "direct" : "marketplace",
     status: statusMap[j.status] ?? "open",
@@ -480,6 +485,8 @@ interface BackendDispute {
   id: string;
   jobId: string;
   raisedByUserId: string;
+  raisedByName?: string | null;
+  raisedByAvatarUrl?: string | null;
   status: string;
   reasonCode: string;
   description: string;
@@ -499,7 +506,8 @@ function mapDispute(d: BackendDispute): Dispute {
     status,
     evidenceHoursRemaining: status === "resolved" ? null : Math.max(0, Math.round(msLeft / 3_600_000)),
     assignee: null,
-    clientName: `User ${d.raisedByUserId.slice(0, 8)}`,
+    clientName: d.raisedByName || `User ${d.raisedByUserId.slice(0, 8)}`,
+    clientAvatarUrl: d.raisedByAvatarUrl ?? undefined,
     professionalName: "Assigned Pro",
     clientStatement: d.description,
     proResponse: "—",

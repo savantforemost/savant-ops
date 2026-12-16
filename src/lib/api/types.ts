@@ -163,6 +163,7 @@ export interface IdentityCheck {
   id: ID; // KYC-0231
   subjectId: ID;
   subjectName: string;
+  subjectAvatarUrl?: string;
   method: "NIN" | "BVN";
   result: IdentityResult;
   providerStatus: ProviderStatus;
@@ -197,6 +198,7 @@ export interface Job {
   service: string;
   clientId: ID;
   clientName: string;
+  clientAvatarUrl?: string;
   targetProfessional: string | null;
   bookingType: BookingType;
   status: JobStatus;
@@ -285,6 +287,7 @@ export interface Dispute {
   evidenceHoursRemaining: number | null;
   assignee: string | null;
   clientName: string;
+  clientAvatarUrl?: string;
   professionalName: string;
   clientStatement: string;
   proResponse: string;

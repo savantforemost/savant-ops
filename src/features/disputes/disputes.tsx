@@ -7,6 +7,7 @@ import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
 import { useCan } from "@/components/session/session-provider";
 import { ActionDialog } from "@/components/ui/action-dialog";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/components/ui/data-table";
@@ -20,6 +21,17 @@ const evidence = (d: Dispute) => (d.evidenceHoursRemaining === null ? "Closed" :
 const columns: Column<Dispute>[] = [
   { key: "id", header: "Case ID", width: "w-35", cell: (d) => d.id },
   { key: "job", header: "Job", width: "w-35", cell: (d) => d.jobId },
+  {
+    key: "raisedBy",
+    header: "Raised by",
+    width: "w-48",
+    cell: (d) => (
+      <span className="flex items-center gap-2">
+        <Avatar name={d.clientName} src={d.clientAvatarUrl} />
+        <span className="truncate">{d.clientName}</span>
+      </span>
+    ),
+  },
   { key: "issue", header: "Issue", width: "w-62.5", cell: (d) => d.issue },
   { key: "status", header: "Status", width: "w-39", cell: (d) => <Badge {...caseStatus[d.status]} /> },
   { key: "evidence", header: "Evidence window", width: "w-45", cell: evidence },
