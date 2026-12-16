@@ -144,23 +144,23 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
 
       {(user.verifications?.length || user.sessions?.length) ? (
         <CardGrid>
-          <div className="space-y-3 rounded-card border border-border bg-surface p-5">
-            <h2 className="text-ui font-medium text-fg">KYC verification history</h2>
+          <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
+            <h2 className="mb-1 text-h4 font-normal text-fg">KYC verification history</h2>
             {!user.verifications?.length ? (
-              <p className="text-caption text-fg-muted">No KYC checks submitted yet.</p>
+              <p className="py-3 text-ui text-fg-muted">No KYC checks submitted yet.</p>
             ) : (
-              <div className="divide-y divide-border">
+              <div>
                 {user.verifications.map((v) => (
                   <Link
                     key={v.id}
                     href={`/identity-checks/${v.id}`}
-                    className="flex items-center justify-between gap-3 py-2.5 text-caption hover:bg-muted/40"
+                    className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 transition-colors hover:opacity-80"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-fg">
+                      <p className="text-body-sm font-medium text-fg">
                         {v.country} · {v.idType}
                       </p>
-                      <p className="truncate text-fg-muted">
+                      <p className="truncate text-caption text-fg-muted">
                         {v.failureReason || formatDateTime(v.createdAt)}
                       </p>
                     </div>
@@ -172,21 +172,24 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="space-y-3 rounded-card border border-border bg-surface p-5">
-            <h2 className="text-ui font-medium text-fg">Device sessions</h2>
+          <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
+            <h2 className="mb-1 text-h4 font-normal text-fg">Device sessions</h2>
             {!user.sessions?.length ? (
-              <p className="text-caption text-fg-muted">No recorded sessions.</p>
+              <p className="py-3 text-ui text-fg-muted">No recorded sessions.</p>
             ) : (
-              <div className="divide-y divide-border">
+              <div>
                 {user.sessions.slice(0, 8).map((s) => (
-                  <div key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-caption">
+                  <div
+                    key={s.id}
+                    className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5"
+                  >
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-fg">
+                      <p className="truncate text-body-sm font-medium text-fg">
                         {s.ipAddress ?? "Unknown IP"} · {s.deviceFingerprint?.slice(0, 20) ?? "Device"}
                       </p>
-                      <p className="truncate text-fg-muted">
+                      <p className="truncate text-caption text-fg-muted">
                         Last active {formatDateTime(s.lastActiveAt)}
                       </p>
                     </div>
@@ -198,7 +201,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </CardGrid>
       ) : null}
 

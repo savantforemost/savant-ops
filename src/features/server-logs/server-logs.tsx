@@ -305,18 +305,18 @@ export function ServerLogsView() {
               ]}
             />
 
-            <div className="space-y-1.5 rounded-card border border-border bg-surface p-4">
-              <p className="text-caption font-medium text-fg-muted">Message</p>
+            <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
+              <h2 className="mb-2 text-h4 font-normal text-fg">Message</h2>
               <p className="break-all font-mono text-caption text-fg">{selected.message}</p>
-            </div>
+            </section>
 
             {selected.stack && (
-              <div className="space-y-1.5 rounded-card border border-danger/30 bg-danger-bg p-4">
-                <p className="text-caption font-medium text-danger">Stack trace</p>
+              <section className="flex min-w-0 flex-col rounded-card bg-danger-bg px-5 pt-5 pb-5">
+                <h2 className="mb-2 text-h4 font-normal text-danger">Stack trace</h2>
                 <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-danger">
                   {selected.stack}
                 </pre>
-              </div>
+              </section>
             )}
           </div>
         )}
