@@ -385,6 +385,40 @@ export const transactions = {
   },
 };
 
+/* ---------- Transfer outbox queue (payout/refund traceability & retry) ---------- */
+
+export interface AdminTransferEvent {
+  id: string;
+  aggregateType: string;
+  aggregateId: string;
+  eventType: string;
+  status: "PENDING" | "PROCESSING" | "DISPATCHED" | "FAILED";
+  retryCount: number;
+  lastError: string | null;
+  amountSubunits: string | null;
+  currency: string | null;
+  jobId: string | null;
+  createdAt: string;
+  nextAttemptAt: string;
+  dispatchedAt: string | null;
+}
+
+export const transfers = {
+  async list(params: { status?: AdminTransferEvent["status"]; page?: number; limit?: number } = {}) {
+    if (USE_MOCKS) {
+      return delay({ items: [] as AdminTransferEvent[], total: 0, page: 1, limit: 20 });
+    }
+    return http<{ items: AdminTransferEvent[]; total: number; page: number; limit: number }>(
+      endpoints.transfers,
+      { query: { status: params.status, page: params.page ?? 1, limit: params.limit ?? 30 } },
+    );
+  },
+  async retry(id: string): Promise<{ id: string; status: string; message: string }> {
+    if (USE_MOCKS) return delay({ id, status: "PENDING", message: "Re-queued" });
+    return http(endpoints.retryTransfer(id), { method: "POST", body: {} });
+  },
+};
+
 /* ---------- Disputes ---------- */
 
 interface BackendDispute {

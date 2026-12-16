@@ -21,6 +21,7 @@ export const api = {
   categories: records.categories,
   services: records.services,
   transactions: records.transactions,
+  transfers: records.transfers,
   disputes: records.disputes,
   supportCases: records.supportCases,
   auditEvents: records.auditEvents,

@@ -73,6 +73,8 @@ export const endpoints = {
 
   transactions: "/admin/transactions",
   transaction: id("/admin/transactions"),
+  transfers: "/admin/transfers",
+  retryTransfer: (transferId: string) => `/admin/transfers/${encodeURIComponent(transferId)}/retry`,
 
   disputes: "/admin/disputes",
   dispute: id("/admin/disputes"),

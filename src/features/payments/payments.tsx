@@ -1,14 +1,21 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { RefreshCw } from "lucide-react";
 import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
+import { useCan } from "@/components/session/session-provider";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { Column } from "@/components/ui/data-table";
+import { Drawer } from "@/components/ui/drawer";
 import { KeyValueCard } from "@/components/ui/key-value-card";
 import { optionsOf, transactionStatus, transactionTypeLabel } from "@/config/statuses";
+import { useApi } from "@/hooks/use-api";
 import { api, type Transaction } from "@/lib/api";
+import type { AdminTransferEvent } from "@/lib/api/services/records";
 import { formatDateTime, formatNaira } from "@/lib/format";
 
 const columns: Column<Transaction>[] = [
@@ -22,26 +29,130 @@ const columns: Column<Transaction>[] = [
 
 export function PaymentsView() {
   const router = useRouter();
+  const canRetry = useCan("pricing.manage");
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<AdminTransferEvent["status"] | "ALL">("ALL");
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const { data: transferPage, refetch: refetchTransfers } = useApi(
+    () =>
+      queueOpen
+        ? api.transfers.list({ status: statusFilter === "ALL" ? undefined : statusFilter, limit: 50 })
+        : Promise.resolve({ items: [] as AdminTransferEvent[], total: 0, page: 1, limit: 50 }),
+    [queueOpen, statusFilter],
+  );
+
+  async function handleRetry(id: string) {
+    setRetryingId(id);
+    try {
+      await api.transfers.retry(id);
+      refetchTransfers();
+    } finally {
+      setRetryingId(null);
+    }
+  }
+
   return (
-    <ListScreen
-      title="Payments"
-      description="Monitor payments, payouts and refunds."
-      entity="records"
-      tabs={[
-        { value: "all", label: "All records" },
-        { value: "open", label: "Open", params: { status: ["held", "pending", "failed"] } },
-        { value: "resolved", label: "Resolved", params: { status: ["refunded"] } },
-      ]}
-      filters={[
-        { key: "status", label: "Status", options: optionsOf(transactionStatus) },
-        { key: "type", label: "Type", options: optionsOf(transactionTypeLabel) },
-      ]}
-      fetch={api.transactions.list}
-      columns={columns}
-      rowId={(t) => t.id}
-      rowLabel={(t) => t.id}
-      onRowClick={(t) => router.push(`/payments/${t.id}`)}
-    />
+    <>
+      <ListScreen
+        title="Payments"
+        description="Monitor escrow accounts, payouts, refunds, and transfer outbox health."
+        entity="records"
+        tabs={[
+          { value: "all", label: "All records" },
+          { value: "open", label: "Open", params: { status: ["held", "pending", "failed"] } },
+          { value: "resolved", label: "Resolved", params: { status: ["refunded"] } },
+        ]}
+        filters={[
+          { key: "status", label: "Status", options: optionsOf(transactionStatus) },
+          { key: "type", label: "Type", options: optionsOf(transactionTypeLabel) },
+        ]}
+        fetch={api.transactions.list}
+        columns={columns}
+        rowId={(t) => t.id}
+        rowLabel={(t) => t.id}
+        onRowClick={(t) => router.push(`/payments/${t.id}`)}
+        actions={
+          <Button variant="neutral" onClick={() => setQueueOpen(true)}>
+            <RefreshCw className="size-3.75" aria-hidden />
+            Transfer queue
+          </Button>
+        }
+      />
+
+      <Drawer open={queueOpen} onClose={() => setQueueOpen(false)} title="Transfer & refund queue">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["ALL", "FAILED", "PENDING", "PROCESSING", "DISPATCHED"] as const).map((s) => (
+              <Button
+                key={s}
+                size="md"
+                variant={statusFilter === s ? "primary" : "neutral"}
+                onClick={() => setStatusFilter(s)}
+              >
+                {s === "ALL" ? "All" : s}
+              </Button>
+            ))}
+          </div>
+
+          {!transferPage || transferPage.items.length === 0 ? (
+            <p className="text-body-sm text-fg-muted">No transfer events match this filter.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {transferPage.items.map((ev) => {
+                const amountDisplay =
+                  ev.amountSubunits && ev.currency
+                    ? `${ev.currency} ${(Number(ev.amountSubunits) / (ev.currency === "RWF" ? 1 : 100)).toLocaleString()}`
+                    : "—";
+                const tone =
+                  ev.status === "DISPATCHED"
+                    ? "success"
+                    : ev.status === "FAILED"
+                      ? "danger"
+                      : "pending";
+                return (
+                  <div key={ev.id} className="space-y-2 rounded-card border border-border bg-surface p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-ui font-medium text-fg">{ev.eventType}</span>
+                      <Badge label={ev.status} tone={tone} />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-fg-muted">
+                      <span>Amount: <strong className="font-numeric text-fg">{amountDisplay}</strong></span>
+                      <span>Retries: {ev.retryCount}</span>
+                    </div>
+                    {ev.jobId && (
+                      <p className="truncate text-caption text-fg-muted">
+                        Job:{" "}
+                        <Link href={`/jobs/${ev.jobId}`} className="text-brand hover:underline">
+                          {ev.jobId}
+                        </Link>
+                      </p>
+                    )}
+                    {ev.lastError && (
+                      <p className="rounded-card bg-danger-bg px-2.5 py-2 text-caption text-danger">
+                        {ev.lastError}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between pt-1 text-caption text-fg-muted">
+                      <span>{formatDateTime(ev.createdAt)}</span>
+                      {canRetry && ev.status === "FAILED" && (
+                        <Button
+                          size="md"
+                          variant="primary"
+                          disabled={retryingId === ev.id}
+                          onClick={() => handleRetry(ev.id)}
+                        >
+                          {retryingId === ev.id ? "Retrying…" : "Retry now"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Drawer>
+    </>
   );
 }
 
