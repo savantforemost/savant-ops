@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { RefreshCw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
 import { ErrorState } from "@/components/ui/error-state";
+import { KeyValueCard } from "@/components/ui/key-value-card";
 import { api } from "@/lib/api";
 import type { ServerLogEntry, ServerLogLevel, ServerLogSource } from "@/lib/api/services/server-logs";
 import { cn } from "@/lib/cn";
@@ -37,7 +40,7 @@ export function ServerLogsView() {
   const [totalBuffered, setTotalBuffered] = useState(0);
   const [lastFetchMs, setLastFetchMs] = useState<number | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<ServerLogEntry | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -179,62 +182,123 @@ export function ServerLogsView() {
           </div>
         ) : (
           <div className="divide-y divide-border font-mono text-caption">
-            {items.map((row) => {
-              const hasStack = Boolean(row.stack);
-              const isExpanded = expandedId === row.id;
-              return (
-                <div key={row.id} className="px-4 py-2.5 hover:bg-muted/40">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="shrink-0 text-fg-muted">{formatDateTime(row.timestamp)}</span>
-                    <Badge label={row.level.toUpperCase()} tone={LEVEL_TONE[row.level]} />
-                    <span className="rounded-pill bg-muted px-2 py-0.5 text-[10px] uppercase text-fg-muted">
-                      {row.context || row.source}
-                    </span>
-                    {typeof row.status === "number" && (
-                      <span
-                        className={cn(
-                          "font-semibold",
-                          row.status >= 500
-                            ? "text-danger"
-                            : row.status >= 400
-                              ? "text-warning"
-                              : "text-fg",
-                        )}
-                      >
-                        {row.status}
-                      </span>
+            {items.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => setSelected(row)}
+                className="flex w-full flex-wrap items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-muted/50"
+              >
+                <span className="shrink-0 text-fg-muted">{formatDateTime(row.timestamp)}</span>
+                <Badge label={row.level.toUpperCase()} tone={LEVEL_TONE[row.level]} />
+                <span className="rounded-pill bg-muted px-2 py-0.5 text-[10px] uppercase text-fg-muted">
+                  {row.context || row.source}
+                </span>
+                {typeof row.status === "number" && (
+                  <span
+                    className={cn(
+                      "font-semibold",
+                      row.status >= 500
+                        ? "text-danger"
+                        : row.status >= 400
+                          ? "text-warning"
+                          : "text-fg",
                     )}
-                    {typeof row.durationMs === "number" && (
-                      <span className="text-fg-muted">{row.durationMs}ms</span>
-                    )}
-                    <span className="min-w-0 flex-1 break-all text-fg">{row.message}</span>
-                    {row.requestId && (
-                      <span className="shrink-0 text-[11px] text-fg-muted" title={row.requestId}>
-                        req:{row.requestId.slice(0, 8)}
-                      </span>
-                    )}
-                    {hasStack && (
-                      <button
-                        type="button"
-                        onClick={() => setExpandedId(isExpanded ? null : row.id)}
-                        className="shrink-0 text-[11px] font-medium text-brand hover:underline"
-                      >
-                        {isExpanded ? "Hide stack" : "Stack"}
-                      </button>
-                    )}
-                  </div>
-                  {hasStack && isExpanded && (
-                    <pre className="mt-2 overflow-x-auto rounded-card bg-muted p-3 text-[11px] leading-relaxed text-danger">
-                      {row.stack}
-                    </pre>
-                  )}
-                </div>
-              );
-            })}
+                  >
+                    {row.status}
+                  </span>
+                )}
+                {typeof row.durationMs === "number" && (
+                  <span className="text-fg-muted">{row.durationMs}ms</span>
+                )}
+                <span className="min-w-0 flex-1 truncate text-fg">{row.message}</span>
+                {row.userId && (
+                  <span className="shrink-0 rounded-pill bg-lav px-2 py-0.5 text-[10px] text-brand">
+                    user:{row.userId.slice(0, 8)}
+                  </span>
+                )}
+                {row.ip && (
+                  <span className="hidden shrink-0 text-[11px] text-fg-muted md:inline">
+                    {row.ip}
+                  </span>
+                )}
+                {row.requestId && (
+                  <span className="shrink-0 text-[11px] text-fg-muted" title={row.requestId}>
+                    req:{row.requestId.slice(0, 8)}
+                  </span>
+                )}
+              </button>
+            ))}
           </div>
         )}
       </div>
       )}
+
+      <Drawer
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected ? `Log #${selected.id} · ${selected.level.toUpperCase()}` : "Log details"}
+      >
+        {selected && (
+          <div className="space-y-4">
+            <KeyValueCard
+              title="From who"
+              rows={[
+                [
+                  "User",
+                  selected.userId ? (
+                    <Link
+                      href={`/users/${selected.userId}`}
+                      onClick={() => setSelected(null)}
+                      className="font-mono text-brand hover:underline"
+                    >
+                      {selected.userId}
+                    </Link>
+                  ) : (
+                    "Unauthenticated / System"
+                  ),
+                ],
+                ["IP address", selected.ip ?? "—"],
+                [
+                  "Client app",
+                  selected.appPlatform
+                    ? `${selected.appPlatform}${selected.appVersion ? ` v${selected.appVersion}` : ""}`
+                    : "Web / API",
+                ],
+                ["User-Agent", selected.userAgent ?? "—"],
+              ]}
+            />
+
+            <KeyValueCard
+              title="How & what happened"
+              rows={[
+                ["Time", formatDateTime(selected.timestamp)],
+                ["Source", selected.context ? `${selected.source.toUpperCase()} · ${selected.context}` : selected.source.toUpperCase()],
+                ["Method", selected.method ?? "—"],
+                ["Path", selected.path ?? "—"],
+                ["Route", selected.route ?? "—"],
+                ["HTTP status", selected.status !== undefined ? String(selected.status) : "—"],
+                ["Duration", selected.durationMs !== undefined ? `${selected.durationMs}ms` : "—"],
+                ["Request ID", selected.requestId ?? "—"],
+              ]}
+            />
+
+            <div className="space-y-1.5 rounded-card border border-border bg-surface p-4">
+              <p className="text-caption font-medium text-fg-muted">Message</p>
+              <p className="break-all font-mono text-caption text-fg">{selected.message}</p>
+            </div>
+
+            {selected.stack && (
+              <div className="space-y-1.5 rounded-card border border-danger/30 bg-danger-bg p-4">
+                <p className="text-caption font-medium text-danger">Stack trace</p>
+                <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-danger">
+                  {selected.stack}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }

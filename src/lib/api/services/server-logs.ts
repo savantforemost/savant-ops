@@ -14,7 +14,12 @@ export interface ServerLogEntry {
   message: string;
   requestId?: string;
   userId?: string;
+  ip?: string;
+  userAgent?: string;
+  appPlatform?: string;
+  appVersion?: string;
   method?: string;
+  route?: string;
   path?: string;
   status?: number;
   durationMs?: number;
