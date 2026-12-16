@@ -22,6 +22,7 @@ interface BackendProSummary {
   hasLocation?: boolean;
   hasPayoutAccount?: boolean;
   isIdentityVerified?: boolean;
+  profilePhotoUrl?: string | null;
   createdAt: string;
 }
 
@@ -72,6 +73,7 @@ function mapProSummary(p: BackendProSummary, pricingMap: Map<string, CountryPric
     id: p.id,
     userId: p.userId,
     name: p.businessName,
+    avatarUrl: p.profilePhotoUrl ?? undefined,
     service: p.primaryServiceName ?? "—",
     area: p.city ?? "—",
     city: p.state ?? p.country ?? "—",
@@ -95,6 +97,7 @@ function mapProDetail(
   pricingMap: Map<string, CountryPricingSettings>,
   userIdentityVerified?: boolean,
   latestKycId?: string | null,
+  userAvatarUrl?: string,
 ): Professional {
   const isVerified = p.status === "VERIFIED";
   const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
@@ -103,7 +106,7 @@ function mapProDetail(
     id: p.id,
     userId: p.userId,
     name: p.businessName,
-    avatarUrl: p.profilePhotoUrl ?? undefined,
+    avatarUrl: p.profilePhotoUrl ?? userAvatarUrl ?? undefined,
     service: primaryService,
     area: p.city ?? "—",
     city: p.state ?? "—",
@@ -174,7 +177,7 @@ export async function getProfessional(id: string): Promise<Professional> {
   const user = await getUser(detail.userId).catch(() => null);
   const userIdentityVerified = user?.identityStatus === "verified";
   const latestKycId = user?.verifications?.[0]?.id ?? null;
-  return mapProDetail(detail, pricingMap, userIdentityVerified, latestKycId);
+  return mapProDetail(detail, pricingMap, userIdentityVerified, latestKycId, user?.avatarUrl);
 }
 
 /** SUPER_ADMIN only; the professional must already be VERIFIED. */
