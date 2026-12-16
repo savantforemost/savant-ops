@@ -9,6 +9,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Terminal,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -47,6 +48,7 @@ export const navigation: NavGroup[] = [
     label: "System",
     items: [
       { label: "Audit log", href: "/audit-log", icon: ScrollText },
+      { label: "Server logs", href: "/server-logs", icon: Terminal },
       { label: "Settings", href: "/settings", icon: Settings },
     ],
   },

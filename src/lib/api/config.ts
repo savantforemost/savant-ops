@@ -86,6 +86,7 @@ export const endpoints = {
 
   auditEvents: "/admin/audit-logs",
   auditEvent: id("/admin/audit-logs"),
+  serverLogs: "/admin/server-logs",
 
   pricingSettings: "/admin/settings",
   countryPricingSettings: (country: string) => `/admin/settings/${encodeURIComponent(country.toUpperCase())}`,

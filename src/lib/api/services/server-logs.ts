@@ -1,0 +1,46 @@
+import { endpoints, USE_MOCKS } from "../config";
+import { http } from "../http";
+import { delay } from "../mock/utils";
+
+export type ServerLogLevel = "info" | "warn" | "error";
+export type ServerLogSource = "http" | "app";
+
+export interface ServerLogEntry {
+  id: number;
+  timestamp: string;
+  level: ServerLogLevel;
+  source: ServerLogSource;
+  context?: string;
+  message: string;
+  requestId?: string;
+  userId?: string;
+  method?: string;
+  path?: string;
+  status?: number;
+  durationMs?: number;
+  stack?: string;
+}
+
+export interface ServerLogsResponse {
+  items: ServerLogEntry[];
+  totalBuffered: number;
+}
+
+export async function list(params: {
+  level?: ServerLogLevel;
+  source?: ServerLogSource;
+  search?: string;
+  limit?: number;
+} = {}): Promise<ServerLogsResponse> {
+  if (USE_MOCKS) {
+    return delay({ items: [], totalBuffered: 0 });
+  }
+  return http<ServerLogsResponse>(endpoints.serverLogs, {
+    query: {
+      level: params.level,
+      source: params.source,
+      search: params.search?.trim() || undefined,
+      limit: params.limit ?? 150,
+    },
+  });
+}

@@ -1,0 +1,204 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Pause, Play, RefreshCw, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import type { ServerLogEntry, ServerLogLevel, ServerLogSource } from "@/lib/api/services/server-logs";
+import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/format";
+import { useSessionStore } from "@/stores/session-store";
+
+const LEVEL_TONE: Record<ServerLogLevel, "danger" | "pending" | "neutral"> = {
+  error: "danger",
+  warn: "pending",
+  info: "neutral",
+};
+
+export function ServerLogsView() {
+  const apiEnv = useSessionStore((s) => s.apiEnv);
+  const [level, setLevel] = useState<ServerLogLevel | "all">("all");
+  const [source, setSource] = useState<ServerLogSource | "all">("all");
+  const [search, setSearch] = useState("");
+  const [live, setLive] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<ServerLogEntry[]>([]);
+  const [totalBuffered, setTotalBuffered] = useState(0);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.serverLogs.list({
+        level: level === "all" ? undefined : level,
+        source: source === "all" ? undefined : source,
+        search,
+        limit: 150,
+      });
+      setItems(res.items);
+      setTotalBuffered(res.totalBuffered);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load server logs.");
+    } finally {
+      setLoading(false);
+    }
+  }, [level, source, search]);
+
+  useEffect(() => {
+    void load();
+  }, [load, apiEnv]);
+
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => {
+      void load();
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [live, load]);
+
+  return (
+    <div className="mx-auto max-w-310 space-y-6 px-7 py-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-h2 font-medium text-fg">Server logs</h1>
+          <p className="mt-1 text-body-sm text-fg-muted">
+            Live HTTP requests, warnings, and errors from the backend ring buffer (Super Admin only · {items.length} of {totalBuffered} buffered).
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant={live ? "primary" : "neutral"}
+            onClick={() => setLive((v) => !v)}
+          >
+            {live ? <Pause className="size-3.75" aria-hidden /> : <Play className="size-3.75" aria-hidden />}
+            {live ? "Live (5s)" : "Auto-refresh"}
+          </Button>
+          <Button variant="neutral" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={cn("size-3.75", loading && "animate-spin")} aria-hidden />
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-control bg-muted p-1">
+            {(["all", "error", "warn", "info"] as const).map((lv) => (
+              <button
+                key={lv}
+                type="button"
+                onClick={() => setLevel(lv)}
+                className={cn(
+                  "rounded-card px-2.5 py-1 text-caption font-medium capitalize transition-colors",
+                  level === lv ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg",
+                )}
+              >
+                {lv}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 rounded-control bg-muted p-1">
+            {(["all", "http", "app"] as const).map((src) => (
+              <button
+                key={src}
+                type="button"
+                onClick={() => setSource(src)}
+                className={cn(
+                  "rounded-card px-2.5 py-1 text-caption font-medium uppercase transition-colors",
+                  source === src ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg",
+                )}
+              >
+                {src}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.75 -translate-y-1/2 text-fg-muted" aria-hidden />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter by path, status, requestId…"
+            className="h-control w-full rounded-control border border-border bg-surface pr-3 pl-9 text-ui text-fg outline-none focus:border-brand"
+          />
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-card border border-danger/30 bg-danger-bg px-4 py-3 text-ui text-danger">
+          {error}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-card border border-border bg-surface">
+        {items.length === 0 ? (
+          <div className="px-6 py-12 text-center text-body-sm text-fg-muted">
+            {loading ? "Loading server logs…" : "No server logs match this filter."}
+          </div>
+        ) : (
+          <div className="divide-y divide-border font-mono text-caption">
+            {items.map((row) => {
+              const hasStack = Boolean(row.stack);
+              const isExpanded = expandedId === row.id;
+              return (
+                <div key={row.id} className="px-4 py-2.5 hover:bg-muted/40">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="shrink-0 text-fg-muted">{formatDateTime(row.timestamp)}</span>
+                    <Badge label={row.level.toUpperCase()} tone={LEVEL_TONE[row.level]} />
+                    <span className="rounded-pill bg-muted px-2 py-0.5 text-[10px] uppercase text-fg-muted">
+                      {row.context || row.source}
+                    </span>
+                    {typeof row.status === "number" && (
+                      <span
+                        className={cn(
+                          "font-semibold",
+                          row.status >= 500
+                            ? "text-danger"
+                            : row.status >= 400
+                              ? "text-warning"
+                              : "text-fg",
+                        )}
+                      >
+                        {row.status}
+                      </span>
+                    )}
+                    {typeof row.durationMs === "number" && (
+                      <span className="text-fg-muted">{row.durationMs}ms</span>
+                    )}
+                    <span className="min-w-0 flex-1 break-all text-fg">{row.message}</span>
+                    {row.requestId && (
+                      <span className="shrink-0 text-[11px] text-fg-muted" title={row.requestId}>
+                        req:{row.requestId.slice(0, 8)}
+                      </span>
+                    )}
+                    {hasStack && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(isExpanded ? null : row.id)}
+                        className="shrink-0 text-[11px] font-medium text-brand hover:underline"
+                      >
+                        {isExpanded ? "Hide stack" : "Stack"}
+                      </button>
+                    )}
+                  </div>
+                  {hasStack && isExpanded && (
+                    <pre className="mt-2 overflow-x-auto rounded-card bg-muted p-3 text-[11px] leading-relaxed text-danger">
+                      {row.stack}
+                    </pre>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
