@@ -152,6 +152,12 @@ const routeAccess: Record<AdminRole, string[] | null> = {
   support_agent: ["/users", "/professionals", "/jobs", "/disputes", "/settings"],
 };
 
+/** Detail-only cross-links a role may follow from a Dispute, Payment, or Risk Flag (not shown in sidebar). */
+const detailOnlyAccess: Partial<Record<AdminRole, string[]>> = {
+  finance_admin: ["/users/", "/professionals/", "/disputes/"],
+  dispute_arbitrator: ["/users/", "/professionals/"],
+};
+
 type RoleInput = AdminRole | AdminRole[] | null | undefined;
 
 function normalizeRoles(input: RoleInput): AdminRole[] {
@@ -170,13 +176,21 @@ export function canOpenRoute(roleInput: RoleInput, pathname: string): boolean {
   if (list.length === 0) return false;
   return list.some((r) => {
     const allowed = routeAccess[r];
-    return allowed === null || allowed.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    if (allowed === null) return true;
+    if (allowed.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return true;
+    const detailAllowed = detailOnlyAccess[r];
+    return Boolean(detailAllowed?.some((prefix) => pathname.startsWith(prefix)));
   });
 }
 
-/** Sidebar items strictly mirror allowed routes — unauthorized routes are never shown. */
+/** Sidebar items strictly mirror primary role routes — unauthorized or detail-only routes are never shown. */
 export function showInNav(roleInput: RoleInput, href: string): boolean {
-  return canOpenRoute(roleInput, href);
+  const list = normalizeRoles(roleInput);
+  if (list.length === 0) return false;
+  return list.some((r) => {
+    const allowed = routeAccess[r];
+    return allowed === null || allowed.some((p) => href === p || href.startsWith(`${p}/`));
+  });
 }
 
 export function homeRoute(roleInput: RoleInput): string {
