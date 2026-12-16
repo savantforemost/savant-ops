@@ -19,6 +19,7 @@ interface BackendUser {
   isSuspended: boolean;
   suspensionReason?: string | null;
   createdAt: string;
+  location?: string | null;
 }
 
 function mapBackendUser(u: BackendUser): User {
@@ -35,7 +36,7 @@ function mapBackendUser(u: BackendUser): User {
     accountStatus: u.isSuspended ? "suspended" : "active",
     identityStatus,
     suspensionReason: u.suspensionReason ?? null,
-    location: null,
+    location: u.location ?? null,
     market: u.country,
     joinedAt: u.createdAt,
     openRequests: 0,
