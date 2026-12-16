@@ -126,7 +126,7 @@ export function DisputeRecord({ params }: { params: Promise<{ id: string }> }) {
               {v.resolutionType === "SPLIT" && (
                 <>
                   <TextInput
-                    label="Pro share (NGN)"
+                    label="Pro share (major currency units)"
                     type="number"
                     min="0"
                     placeholder="0"
@@ -135,7 +135,7 @@ export function DisputeRecord({ params }: { params: Promise<{ id: string }> }) {
                     required
                   />
                   <TextInput
-                    label="Client refund (NGN)"
+                    label="Client refund (major currency units)"
                     type="number"
                     min="0"
                     placeholder="0"

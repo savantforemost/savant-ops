@@ -153,7 +153,7 @@ function mapJob(j: BackendJob): Job {
     bookingType: j.proId ? "direct" : "marketplace",
     status: statusMap[j.status] ?? "open",
     offers: 0,
-    serviceArea: j.country ?? "NG",
+    serviceArea: j.country ?? "—",
     bookingWindowHours: null,
     currentOffer: j.totalAmountSubunits
       ? {
@@ -223,11 +223,11 @@ function mapService(s: BackendService): Service {
     id: s.id,
     name: s.name,
     category: s.slug,
-    market: "NG",
+    market: "Global",
     status: s.isActive === false ? "disabled" : "active",
     priceFloor: floor,
     fixedPricing: "Custom quote",
-    typicalPriceRange: floor && floor > 0 ? `From ₦${floor.toLocaleString()}` : "Any amount",
+    typicalPriceRange: floor && floor > 0 ? `From ${floor.toLocaleString()}` : "Any amount",
     availability: "Active",
     updatedAt: s.updatedAt ?? new Date().toISOString(),
   };

@@ -316,7 +316,7 @@ export function ServiceCatalogueView() {
                 onChange={(categoryId) => set({ categoryId })}
               />
               <TextInput
-                label="Minimum price floor (NGN)"
+                label="Minimum price floor (base currency units)"
                 type="number"
                 min="0"
                 placeholder="0"
@@ -415,7 +415,7 @@ export function ServiceRecord({ params }: { params: Promise<{ id: string }> }) {
                 required
               />
               <TextInput
-                label="Minimum price floor (NGN)"
+                label="Minimum price floor (base currency units)"
                 type="number"
                 min="0"
                 value={v.priceFloorNaira}

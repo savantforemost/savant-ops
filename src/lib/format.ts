@@ -31,12 +31,10 @@ export function initials(name: string) {
     .join("");
 }
 
-/* Times are shown in the marketplace's local time zone. */
-const TIME_ZONE = "Africa/Lagos";
-const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: TIME_ZONE });
-const dayMonthYearTz = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: TIME_ZONE });
-const clock = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", hourCycle: "h23", timeZone: TIME_ZONE });
-const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
+/* Times are shown in the admin's local browser timezone. */
+const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dayMonthYearTz = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", hourCycle: "h23" });
 
 /** "27 Nov · 14:22" */
 export const formatDateTime = (iso: string) => `${dayMonth.format(new Date(iso))} · ${clock.format(new Date(iso))}`;
@@ -51,7 +49,28 @@ export function formatLastActive(iso: string | null, now = Date.now()) {
   return now - new Date(iso).getTime() < 5 * 60_000 ? "Just now" : formatDateTime(iso);
 }
 
-/** "₦18,500" (whole naira, as in the admin tables) */
-export const formatNaira = (amount: number) => naira.format(amount);
+const moneyFormatters = new Map<string, Intl.NumberFormat>();
+
+/** Multi-currency formatter (NGN, GHS, KES, RWF, ZAR, USD, GBP, etc.). */
+export function formatMoney(amount: number, currency = "NGN"): string {
+  const code = (currency || "NGN").toUpperCase();
+  let fmt = moneyFormatters.get(code);
+  if (!fmt) {
+    try {
+      fmt = new Intl.NumberFormat("en", {
+        style: "currency",
+        currency: code,
+        maximumFractionDigits: code === "RWF" ? 0 : 2,
+      });
+      moneyFormatters.set(code, fmt);
+    } catch {
+      return `${code} ${amount.toLocaleString()}`;
+    }
+  }
+  return fmt.format(amount);
+}
+
+/** Backwards-compatible alias — prefer formatMoney(amount, currency). */
+export const formatNaira = (amount: number, currency = "NGN") => formatMoney(amount, currency);
 
 export const formatPercent = (n: number) => `${n}%`;

@@ -35,11 +35,35 @@ export function Sidebar() {
       </Suspense>
       {!collapsed && (
         <div className="mt-auto flex flex-col justify-end px-2.5 pt-3">
-          <span className="truncate text-ui font-medium text-fg">Nigeria · NGN</span>
+          <MarketsFooter />
         </div>
       )}
     </aside>
   );
+}
+
+function MarketsFooter() {
+  const [label, setLabel] = useState("Multi-market");
+  useEffect(() => {
+    let cancelled = false;
+    import("@/lib/api").then(({ api }) =>
+      api.settings
+        .listPricingSettings()
+        .then((rows) => {
+          if (cancelled || rows.length === 0) return;
+          if (rows.length === 1) {
+            setLabel(`${rows[0].country} · ${rows[0].currency}`);
+          } else {
+            setLabel(`${rows.length} markets (${rows.map((r) => r.country).join(", ")})`);
+          }
+        })
+        .catch(() => {}),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return <span className="truncate text-caption font-medium text-fg-muted">{label}</span>;
 }
 
 function WorkspaceMenu({

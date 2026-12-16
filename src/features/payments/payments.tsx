@@ -16,13 +16,13 @@ import { optionsOf, transactionStatus, transactionTypeLabel } from "@/config/sta
 import { useApi } from "@/hooks/use-api";
 import { api, type Transaction } from "@/lib/api";
 import type { AdminTransferEvent } from "@/lib/api/services/records";
-import { formatDateTime, formatNaira } from "@/lib/format";
+import { formatDateTime, formatMoney } from "@/lib/format";
 
 const columns: Column<Transaction>[] = [
   { key: "id", header: "Transaction", width: "w-40", cell: (t) => t.id },
   { key: "job", header: "Job", width: "w-35", cell: (t) => t.jobId },
   { key: "type", header: "Type", width: "w-40", cell: (t) => transactionTypeLabel[t.type] },
-  { key: "amount", header: "Amount", width: "w-42.5", cell: (t) => formatNaira(t.amount) },
+  { key: "amount", header: "Amount", width: "w-42.5", cell: (t) => formatMoney(t.amount, t.currency) },
   { key: "status", header: "Status", width: "w-41.5", cell: (t) => <Badge {...transactionStatus[t.status]} /> },
   { key: "updated", header: "Updated", cell: (t) => formatDateTime(t.updatedAt) },
 ];
@@ -179,7 +179,7 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
           <KeyValueCard
             title="Transaction details"
             rows={[
-              ["Amount", formatNaira(t.amount)],
+              ["Amount", formatMoney(t.amount, t.currency)],
               ["Status", transactionStatus[t.status].label],
               ["Currency", t.currency],
               ["Provider", t.provider ?? "Not assigned"],
@@ -189,10 +189,10 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
           <KeyValueCard
             title="Money movement"
             rows={[
-              [transactionTypeLabel[t.type], formatNaira(t.amount)],
+              [transactionTypeLabel[t.type], formatMoney(t.amount, t.currency)],
               ["Release status", t.releaseStatus],
               ["Commission", `${t.commission}%`],
-              ...(t.type === "pro_payout" ? [] : [["Pro payout", formatNaira(t.proPayout)] as [string, string]]),
+              ...(t.type === "pro_payout" ? [] : [["Pro payout", formatMoney(t.proPayout, t.currency)] as [string, string]]),
             ]}
           />
         </>
@@ -226,7 +226,7 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
                         />
                       </td>
                       <td className="py-2.5 pr-4 font-medium text-fg">{entry.accountType}</td>
-                      <td className="py-2.5 pr-4 font-numeric text-fg">{formatNaira(entry.amount)}</td>
+                      <td className="py-2.5 pr-4 font-numeric text-fg">{formatMoney(entry.amount, entry.currency)}</td>
                       <td className="py-2.5 text-fg-muted">{formatDateTime(entry.createdAt)}</td>
                     </tr>
                   ))}
