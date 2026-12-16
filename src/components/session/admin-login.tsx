@@ -3,12 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ENV_API_URLS, type ApiEnv } from "@/lib/api/config";
 import { ApiError } from "@/lib/api/http";
 import { signInAdmin } from "@/lib/api/services/session";
+import { cn } from "@/lib/cn";
 import { useSessionStore } from "@/stores/session-store";
 
 export function AdminLogin() {
   const apiEnv = useSessionStore((s) => s.apiEnv);
+  const setApiEnv = useSessionStore((s) => s.setApiEnv);
   const setToken = useSessionStore((s) => s.setToken);
 
   const [email, setEmail] = useState("");
@@ -38,6 +41,11 @@ export function AdminLogin() {
     }
   }
 
+  const envs: { value: ApiEnv; label: string }[] = [
+    { value: "staging", label: "Staging" },
+    { value: "production", label: "Production" },
+  ];
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-105 rounded-card border border-border bg-surface p-7 shadow-card">
@@ -51,7 +59,39 @@ export function AdminLogin() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        {ENV_API_URLS.staging && ENV_API_URLS.production && (
+          <div className="mt-6">
+            <div
+              role="group"
+              aria-label="Environment"
+              className="grid grid-cols-2 gap-1.5 rounded-control bg-muted p-1"
+            >
+              {envs.map((item) => {
+                const active = apiEnv === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => {
+                      setApiEnv(item.value);
+                      setError(null);
+                    }}
+                    className={cn(
+                      "h-8 rounded-card text-ui font-medium transition-colors",
+                      active && item.value === "production" && "bg-danger text-white",
+                      active && item.value === "staging" && "bg-surface text-fg shadow-xs",
+                      !active && "text-fg-muted hover:text-fg",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
             <label htmlFor="admin-email" className="block text-ui font-medium text-fg">
               Email
