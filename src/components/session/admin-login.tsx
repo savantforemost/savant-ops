@@ -33,7 +33,7 @@ export function AdminLogin() {
         email,
         ...(authMethod === "pin" ? { pin: secret } : { password: secret }),
       });
-      setToken(apiEnv, result.accessToken);
+      setToken(apiEnv, result.accessToken, result.refreshToken);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not sign in. Please try again.");
     } finally {

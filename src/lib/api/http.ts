@@ -21,6 +21,8 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
 
 let getAuthToken: () => string | null | undefined = () => null;
 let onUnauthorized: (() => void) | null = null;
+let onRefreshToken: (() => Promise<string | null>) | null = null;
+let inflightRefresh: Promise<string | null> | null = null;
 
 /** Register how to read the admin session token for the active environment. */
 export function setAuthTokenGetter(getter: typeof getAuthToken) {
@@ -29,6 +31,11 @@ export function setAuthTokenGetter(getter: typeof getAuthToken) {
 
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
+}
+
+/** Register silent access-token refresh on 401 so admins stay signed in across 15m JWT expiries. */
+export function setRefreshTokenHandler(handler: (() => Promise<string | null>) | null) {
+  onRefreshToken = handler;
 }
 
 function buildUrl(path: string, query?: Query) {
@@ -84,6 +91,32 @@ export async function http<T>(path: string, { query, body, headers, ...init }: R
   const raw = text ? safeJson(text) : undefined;
 
   if (!res.ok) {
+    if (
+      res.status === 401 &&
+      token &&
+      path !== "/auth/sign-in" &&
+      path !== "/auth/refresh" &&
+      onRefreshToken &&
+      !(headers && "X-Auth-Retried" in (headers as Record<string, string>))
+    ) {
+      if (!inflightRefresh) {
+        inflightRefresh = onRefreshToken().finally(() => {
+          inflightRefresh = null;
+        });
+      }
+      const nextToken = await inflightRefresh;
+      if (nextToken) {
+        return http<T>(path, {
+          query,
+          body,
+          ...init,
+          headers: {
+            ...(headers as Record<string, string> | undefined),
+            "X-Auth-Retried": "1",
+          },
+        });
+      }
+    }
     if (res.status === 401 && token && path !== "/auth/sign-in") {
       getCache.clear();
       onUnauthorized?.();

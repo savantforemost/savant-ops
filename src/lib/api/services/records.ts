@@ -19,11 +19,15 @@ import type {
   Transaction,
 } from "../types";
 
-const toNaira = (subunits: string | number | null | undefined): number => {
+const toMajorUnits = (subunits: string | number | null | undefined, currency?: string): number => {
   if (subunits === null || subunits === undefined) return 0;
   const n = Number(subunits);
-  return Number.isFinite(n) ? Math.round(n / 100) : 0;
+  if (!Number.isFinite(n)) return 0;
+  const divisor = currency?.toUpperCase() === "RWF" ? 1 : 100;
+  return Number((n / divisor).toFixed(divisor === 1 ? 0 : 2));
 };
+
+const toNaira = (subunits: string | number | null | undefined): number => toMajorUnits(subunits, "NGN");
 
 /* ---------- Identity checks ---------- */
 
@@ -333,27 +337,43 @@ function mapTransaction(t: BackendTransaction): Transaction {
     REFUNDED: "refunded",
     SPLIT_SETTLED: "refunded",
   };
+  const currency = t.currency || "NGN";
+  const mappedLedger = t.ledgerEntries?.map((l) => ({
+    id: l.id,
+    transactionGroupId: l.transactionGroupId,
+    entryType: l.entryType,
+    accountType: l.accountType,
+    amount: toMajorUnits(l.amountSubunits, l.currency || currency),
+    currency: l.currency || currency,
+    createdAt: l.createdAt,
+  }));
+  const commission =
+    mappedLedger
+      ?.filter((l) => l.accountType === "PLATFORM_REVENUE" && l.entryType === "CREDIT")
+      .reduce((sum, l) => sum + l.amount, 0) ?? 0;
+  const proPayout =
+    mappedLedger
+      ?.filter((l) => l.accountType === "PRO_PAYABLE" && l.entryType === "CREDIT")
+      .reduce((sum, l) => sum + l.amount, 0) ?? 0;
+  const type: Transaction["type"] =
+    t.status === "REFUNDED" || t.status === "SPLIT_SETTLED"
+      ? "refund"
+      : t.status === "SETTLED" || t.status === "PAYOUT_AUTHORIZED"
+        ? "pro_payout"
+        : "client_payment";
   return {
     id: t.id,
     jobId: t.jobId,
-    type: t.status === "REFUNDED" ? "refund" : "client_payment",
-    amount: toNaira(t.lockedAmountSubunits),
-    currency: "NGN",
+    type,
+    amount: toMajorUnits(t.lockedAmountSubunits, currency),
+    currency: currency as Transaction["currency"],
     status: statusMap[t.status] ?? "pending",
     provider: t.paymentMethod ?? t.providerReference ?? null,
     releaseStatus: t.status,
-    commission: 0,
-    proPayout: 0,
+    commission,
+    proPayout,
     updatedAt: t.updatedAt,
-    ledgerEntries: t.ledgerEntries?.map((l) => ({
-      id: l.id,
-      transactionGroupId: l.transactionGroupId,
-      entryType: l.entryType,
-      accountType: l.accountType,
-      amount: toNaira(l.amountSubunits),
-      currency: l.currency,
-      createdAt: l.createdAt,
-    })),
+    ledgerEntries: mappedLedger,
   };
 }
 

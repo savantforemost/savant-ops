@@ -42,6 +42,7 @@ interface BackendProfile {
 interface BackendSignInResult {
   status: string;
   accessToken?: string;
+  refreshToken?: string;
   user?: BackendProfile;
 }
 
@@ -66,7 +67,7 @@ export async function signInAdmin(input: {
   email: string;
   pin?: string;
   password?: string;
-}): Promise<{ accessToken: string; admin: CurrentAdmin }> {
+}): Promise<{ accessToken: string; refreshToken: string | null; admin: CurrentAdmin }> {
   const payload: Record<string, string> = {
     email: input.email.trim().toLowerCase(),
     deviceFingerprint: "savant-ops-web-console",
@@ -95,6 +96,7 @@ export async function signInAdmin(input: {
 
   return {
     accessToken: res.accessToken,
+    refreshToken: res.refreshToken ?? null,
     admin: {
       id: res.user.id,
       name: res.user.fullName,
@@ -103,4 +105,22 @@ export async function signInAdmin(input: {
       roles,
     },
   };
+}
+
+export async function refreshAdminToken(
+  refreshToken: string,
+): Promise<{ accessToken: string; refreshToken: string | null } | null> {
+  try {
+    const res = await http<{ accessToken?: string; refreshToken?: string }>("/auth/refresh", {
+      method: "POST",
+      body: {
+        refreshToken,
+        deviceFingerprint: "savant-ops-web-console",
+      },
+    });
+    if (!res.accessToken) return null;
+    return { accessToken: res.accessToken, refreshToken: res.refreshToken ?? refreshToken };
+  } catch {
+    return null;
+  }
 }

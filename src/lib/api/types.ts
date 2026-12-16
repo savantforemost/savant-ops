@@ -256,7 +256,7 @@ export interface Transaction {
   jobId: ID;
   type: TransactionType;
   amount: number;
-  currency: "NGN";
+  currency: string;
   status: TransactionStatus;
   provider: string | null;
   releaseStatus: string;
