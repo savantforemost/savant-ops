@@ -21,6 +21,7 @@ interface BackendProSummary {
   primaryServiceName?: string | null;
   hasLocation?: boolean;
   hasPayoutAccount?: boolean;
+  isIdentityVerified?: boolean;
   createdAt: string;
 }
 
@@ -80,7 +81,7 @@ function mapProSummary(p: BackendProSummary, pricingMap: Map<string, CountryPric
     checklist: {
       tradeService: Boolean(p.primaryServiceName || isVerified),
       serviceArea: Boolean(p.hasLocation ?? p.city ?? isVerified),
-      identityCheck: isVerified,
+      identityCheck: Boolean(p.isIdentityVerified ?? isVerified),
       payoutAccount: Boolean(p.hasPayoutAccount ?? isVerified),
     },
     commission: commissionPercentFor(p.country, p.isSavantCertified, pricingMap),
