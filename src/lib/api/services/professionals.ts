@@ -4,7 +4,8 @@ import { db } from "../mock/db";
 import { forbidden, recordAudit, requireReason } from "../mock/guard";
 import { mockCurrentAdmin } from "../mock/session";
 import { delay, fail, inList, matches, notFound, nowIso, paginate } from "../mock/utils";
-import type { ListProfessionalsParams, Paginated, Professional } from "../types";
+import type { CountryPricingSettings, ListProfessionalsParams, Paginated, Professional } from "../types";
+import { listPricingSettings } from "./settings";
 
 interface BackendProSummary {
   id: string;
@@ -15,6 +16,9 @@ interface BackendProSummary {
   city: string | null;
   state: string | null;
   isSavantCertified: boolean;
+  primaryServiceName?: string | null;
+  hasLocation?: boolean;
+  hasPayoutAccount?: boolean;
   createdAt: string;
 }
 
@@ -24,6 +28,7 @@ interface BackendProDetail {
   businessName: string;
   profilePhotoUrl?: string | null;
   status: string;
+  country?: string | null;
   city?: string | null;
   state?: string | null;
   location?: { lat: number; lng: number } | null;
@@ -35,31 +40,52 @@ interface BackendProDetail {
   createdAt: string;
 }
 
-function mapProSummary(p: BackendProSummary): Professional {
+function commissionPercentFor(
+  country: string | null | undefined,
+  isCertified: boolean,
+  settingsMap: Map<string, CountryPricingSettings>,
+): number {
+  const code = (country ?? "NG").toUpperCase();
+  const cfg = settingsMap.get(code) ?? settingsMap.values().next().value;
+  if (!cfg) return 0;
+  const bps = isCertified ? cfg.certifiedCommissionBps : cfg.standardCommissionBps;
+  return Number((bps / 100).toFixed(2));
+}
+
+async function loadPricingMap(): Promise<Map<string, CountryPricingSettings>> {
+  try {
+    const list = await listPricingSettings();
+    return new Map(list.map((c) => [c.country.toUpperCase(), c]));
+  } catch {
+    return new Map();
+  }
+}
+
+function mapProSummary(p: BackendProSummary, pricingMap: Map<string, CountryPricingSettings>): Professional {
   const isVerified = p.status === "VERIFIED";
   const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
   return {
     id: p.id,
     userId: p.userId,
     name: p.businessName,
-    service: "—",
+    service: p.primaryServiceName ?? "—",
     area: p.city ?? "—",
     city: p.state ?? p.country ?? "—",
     status: isVerified ? "verified" : "draft",
     tier,
     checklist: {
-      tradeService: isVerified,
-      serviceArea: Boolean(p.city || isVerified),
+      tradeService: Boolean(p.primaryServiceName || isVerified),
+      serviceArea: Boolean(p.hasLocation ?? p.city ?? isVerified),
       identityCheck: isVerified,
-      payoutAccount: isVerified,
+      payoutAccount: Boolean(p.hasPayoutAccount ?? isVerified),
     },
-    commission: p.isSavantCertified ? 20 : 15,
+    commission: commissionPercentFor(p.country, p.isSavantCertified, pricingMap),
     certification: p.isSavantCertified ? { grantedBy: "Super admin", grantedAt: p.createdAt } : null,
     activity: [],
   };
 }
 
-function mapProDetail(p: BackendProDetail): Professional {
+function mapProDetail(p: BackendProDetail, pricingMap: Map<string, CountryPricingSettings>): Professional {
   const isVerified = p.status === "VERIFIED";
   const tier = !isVerified ? "draft" : p.isSavantCertified ? "savant_certified" : "id_checked";
   const primaryService = p.services?.[0]?.serviceName ?? "—";
@@ -79,7 +105,7 @@ function mapProDetail(p: BackendProDetail): Professional {
       identityCheck: isVerified,
       payoutAccount: Boolean(p.accountNumberMasked),
     },
-    commission: p.isSavantCertified ? 20 : 15,
+    commission: commissionPercentFor(p.country, p.isSavantCertified, pricingMap),
     certification: p.isSavantCertified
       ? {
           grantedBy: p.savantCertifiedByAdminId ?? "Super admin",
@@ -110,13 +136,16 @@ export async function listProfessionals(params: ListProfessionalsParams = {}): P
   const certifiedFilter =
     params.tier?.length === 1 && params.tier[0] === "savant_certified" ? "true" : undefined;
 
-  const res = await http<{ items: BackendProSummary[]; total: number; page: number; limit: number }>(
-    endpoints.professionals,
-    {
-      query: { page, limit: pageSize, status: statusFilter, certified: certifiedFilter, search: params.search },
-    },
-  );
-  let items = res.items.map(mapProSummary);
+  const [res, pricingMap] = await Promise.all([
+    http<{ items: BackendProSummary[]; total: number; page: number; limit: number }>(
+      endpoints.professionals,
+      {
+        query: { page, limit: pageSize, status: statusFilter, certified: certifiedFilter, search: params.search },
+      },
+    ),
+    loadPricingMap(),
+  ]);
+  let items = res.items.map((p) => mapProSummary(p, pricingMap));
   if (params.tier?.length) items = items.filter((p) => inList(params.tier, p.tier));
   return { items, total: res.total, page: res.page, pageSize: res.limit };
 }
@@ -126,8 +155,11 @@ export async function getProfessional(id: string): Promise<Professional> {
     const pro = db.professionals.find((p) => p.id === id);
     return pro ? delay(pro) : notFound("Professional");
   }
-  const detail = await http<BackendProDetail>(endpoints.professional(id));
-  return mapProDetail(detail);
+  const [detail, pricingMap] = await Promise.all([
+    http<BackendProDetail>(endpoints.professional(id)),
+    loadPricingMap(),
+  ]);
+  return mapProDetail(detail, pricingMap);
 }
 
 /** SUPER_ADMIN only; the professional must already be VERIFIED. */
