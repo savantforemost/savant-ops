@@ -9,6 +9,26 @@ import {
   setAuthCookies,
 } from "@/lib/bff/server";
 
+/**
+ * Market-scoped admin GET endpoints that accept `?country=<ISO2>`.
+ * When the ops console sends `X-Ops-Country: NG`, the proxy transparently injects
+ * `?country=NG` on these routes (unless the request already specifies `country`).
+ */
+const MARKET_SCOPED_GET_PATHS = new Set([
+  "admin/overview",
+  "admin/users",
+  "admin/users/kyc/verifications",
+  "admin/pros",
+  "admin/jobs",
+  "admin/transactions",
+]);
+
+function parseOpsCountry(raw: string | null): string | null {
+  if (!raw) return null;
+  const code = raw.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) ? code : null;
+}
+
 async function proxy(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const env = parseBffEnv(req.headers.get("x-ops-env"));
@@ -20,9 +40,15 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
     );
   }
 
+  const method = req.method.toUpperCase();
   const subPath = path.map(encodeURIComponent).join("/");
-  const search = req.nextUrl.search;
-  const targetUrl = `${baseUrl}/${subPath}${search}`;
+  const params = new URLSearchParams(req.nextUrl.searchParams);
+  const opsCountry = parseOpsCountry(req.headers.get("x-ops-country"));
+  if (method === "GET" && opsCountry && MARKET_SCOPED_GET_PATHS.has(subPath) && !params.has("country")) {
+    params.set("country", opsCountry);
+  }
+  const qs = params.toString();
+  const targetUrl = `${baseUrl}/${subPath}${qs ? `?${qs}` : ""}`;
 
   let accessToken = req.cookies.get(accessCookieName(env))?.value;
   const refreshToken = req.cookies.get(refreshCookieName(env))?.value;
@@ -42,7 +68,6 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
     accessToken = rotated.accessToken;
   }
 
-  const method = req.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD";
   const bodyText = hasBody ? await req.text() : undefined;
 

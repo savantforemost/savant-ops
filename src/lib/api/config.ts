@@ -27,6 +27,18 @@ export function setActiveEnv(env: ApiEnv) {
   activeEnv = env;
 }
 
+/** Active market filter applied at the BFF proxy level ("ALL" = every market, or ISO-2 code like "NG"). */
+let activeMarket = "ALL";
+
+export function getActiveMarket(): string {
+  return activeMarket;
+}
+
+export function setActiveMarket(market: string) {
+  const normalized = market.trim().toUpperCase();
+  activeMarket = normalized === "" || normalized === "ALL" ? "ALL" : normalized;
+}
+
 export function getActiveApiBaseUrl(): string {
   return ENV_API_URLS[activeEnv] || ENV_API_URLS.staging || ENV_API_URLS.production;
 }

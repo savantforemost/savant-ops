@@ -7,6 +7,7 @@ import { ChevronRight, LogOut, PanelLeft, Settings } from "lucide-react";
 import { useCurrentAdmin } from "@/components/session/session-provider";
 import { GlobalSearch } from "./global-search";
 import { NotificationsBell } from "./notifications-bell";
+import { MarketSwitcher } from "./market-switcher";
 import { findNavItem } from "@/config/navigation";
 import { ENV_API_URLS, USE_MOCKS, type ApiEnv } from "@/lib/api/config";
 import { cn } from "@/lib/cn";
@@ -56,6 +57,7 @@ export function Topbar() {
       </Suspense>
 
       <div className="flex h-control items-center gap-2.5">
+        {!USE_MOCKS && admin && <MarketSwitcher />}
         {!USE_MOCKS && (
           <div
             role="group"

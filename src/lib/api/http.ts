@@ -1,4 +1,4 @@
-import { getActiveEnv } from "./config";
+import { getActiveEnv, getActiveMarket } from "./config";
 
 export class ApiError extends Error {
   constructor(
@@ -52,8 +52,9 @@ export function clearHttpCache() {
 export async function http<T>(path: string, { query, body, headers, ...init }: RequestOptions = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const env = getActiveEnv();
+  const market = getActiveMarket();
   const url = buildBffUrl(path, query);
-  const cacheKey = `${env}::${url}`;
+  const cacheKey = `${env}::${market}::${url}`;
 
   if (method === "GET" && !NO_CACHE_PATHS.has(path)) {
     const cached = getCache.get(cacheKey);
@@ -71,6 +72,7 @@ export async function http<T>(path: string, { query, body, headers, ...init }: R
     headers: {
       Accept: "application/json",
       "X-Ops-Env": env,
+      ...(market !== "ALL" ? { "X-Ops-Country": market } : {}),
       ...(body !== undefined && { "Content-Type": "application/json" }),
       ...headers,
     },
