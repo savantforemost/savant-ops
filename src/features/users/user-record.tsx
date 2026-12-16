@@ -10,7 +10,9 @@ import { ActionDialog } from "@/components/ui/action-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { Drawer } from "@/components/ui/drawer";
 import { KeyValueCard } from "@/components/ui/key-value-card";
+import { Pagination } from "@/components/ui/pagination";
 import { accountStatusLabel, identityStatusLabel } from "@/config/statuses";
 import { useApi } from "@/hooks/use-api";
 import { api, type AdminRole } from "@/lib/api";
@@ -36,6 +38,8 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
   const canDelete = useCan("users.manage");
   const canManageRoles = useCan("admins.manage");
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [listDrawer, setListDrawer] = useState<"kyc" | "sessions" | null>(null);
+  const [drawerPage, setDrawerPage] = useState(1);
   const { data: user, error, refetch } = useApi(() => api.users.getUser(id), [id]);
   useDetailCrumb(user?.name);
 
@@ -145,12 +149,26 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
       {(user.verifications?.length || user.sessions?.length) ? (
         <CardGrid>
           <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
-            <h2 className="mb-1 text-h4 font-normal text-fg">KYC verification history</h2>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h2 className="text-h4 font-normal text-fg">KYC verification history</h2>
+              {(user.verifications?.length ?? 0) > 5 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerPage(1);
+                    setListDrawer("kyc");
+                  }}
+                  className="text-caption font-medium text-brand hover:underline"
+                >
+                  See all ({user.verifications!.length})
+                </button>
+              )}
+            </div>
             {!user.verifications?.length ? (
               <p className="py-3 text-ui text-fg-muted">No KYC checks submitted yet.</p>
             ) : (
               <div>
-                {user.verifications.map((v) => (
+                {user.verifications.slice(0, 5).map((v) => (
                   <Link
                     key={v.id}
                     href={`/identity-checks/${v.id}`}
@@ -175,12 +193,26 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
           </section>
 
           <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
-            <h2 className="mb-1 text-h4 font-normal text-fg">Device sessions</h2>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h2 className="text-h4 font-normal text-fg">Device sessions</h2>
+              {(user.sessions?.length ?? 0) > 5 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerPage(1);
+                    setListDrawer("sessions");
+                  }}
+                  className="text-caption font-medium text-brand hover:underline"
+                >
+                  See all ({user.sessions!.length})
+                </button>
+              )}
+            </div>
             {!user.sessions?.length ? (
               <p className="py-3 text-ui text-fg-muted">No recorded sessions.</p>
             ) : (
               <div>
-                {user.sessions.slice(0, 8).map((s) => (
+                {user.sessions.slice(0, 5).map((s) => (
                   <div
                     key={s.id}
                     className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5"
@@ -204,6 +236,81 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
           </section>
         </CardGrid>
       ) : null}
+
+      <Drawer
+        open={listDrawer !== null}
+        onClose={() => setListDrawer(null)}
+        title={listDrawer === "kyc" ? "All KYC verification checks" : "All device sessions"}
+      >
+        {listDrawer === "kyc" && user.verifications && (
+          <div className="space-y-3">
+            <div className="rounded-card bg-muted px-5 py-2">
+              {user.verifications
+                .slice((drawerPage - 1) * 10, drawerPage * 10)
+                .map((v) => (
+                  <Link
+                    key={v.id}
+                    href={`/identity-checks/${v.id}`}
+                    onClick={() => setListDrawer(null)}
+                    className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 last:border-0 hover:opacity-80"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-body-sm font-medium text-fg">
+                        {v.country} · {v.idType}
+                      </p>
+                      <p className="truncate text-caption text-fg-muted">
+                        {v.failureReason || formatDateTime(v.createdAt)}
+                      </p>
+                    </div>
+                    <Badge
+                      label={v.outcome}
+                      tone={v.outcome === "PASSED" ? "success" : v.outcome === "FAILED" ? "danger" : "pending"}
+                    />
+                  </Link>
+                ))}
+            </div>
+            <Pagination
+              page={drawerPage}
+              pageSize={10}
+              total={user.verifications.length}
+              onPageChange={setDrawerPage}
+            />
+          </div>
+        )}
+        {listDrawer === "sessions" && user.sessions && (
+          <div className="space-y-3">
+            <div className="rounded-card bg-muted px-5 py-2">
+              {user.sessions
+                .slice((drawerPage - 1) * 10, drawerPage * 10)
+                .map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 last:border-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-body-sm font-medium text-fg">
+                        {s.ipAddress ?? "Unknown IP"} · {s.deviceFingerprint?.slice(0, 24) ?? "Device"}
+                      </p>
+                      <p className="truncate text-caption text-fg-muted">
+                        Last active {formatDateTime(s.lastActiveAt)}
+                      </p>
+                    </div>
+                    <Badge
+                      label={s.isRevoked ? "Revoked" : "Active"}
+                      tone={s.isRevoked ? "neutral" : "success"}
+                    />
+                  </div>
+                ))}
+            </div>
+            <Pagination
+              page={drawerPage}
+              pageSize={10}
+              total={user.sessions.length}
+              onPageChange={setDrawerPage}
+            />
+          </div>
+        )}
+      </Drawer>
 
       {!viewer && (
         <Callout>

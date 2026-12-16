@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { DonutChart } from "@/components/charts/donut-chart";
@@ -8,7 +9,9 @@ import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Panel, Skeleton } from "@/components/ui/card";
+import { Drawer } from "@/components/ui/drawer";
 import { ErrorState } from "@/components/ui/error-state";
+import { Pagination } from "@/components/ui/pagination";
 import { useApi } from "@/hooks/use-api";
 import { api, type Metric, type Overview } from "@/lib/api";
 import { formatDateTime, formatNumber, formatPeriod } from "@/lib/format";
@@ -41,6 +44,8 @@ function OverviewContent({ data }: { data: Overview }) {
   const { metrics } = data;
   const openTotal = data.openRequestsByType.reduce((s, x) => s + x.value, 0);
   const { data: riskData } = useApi(() => api.riskFlags.list().catch(() => null), []);
+  const [riskDrawerOpen, setRiskDrawerOpen] = useState(false);
+  const [riskPage, setRiskPage] = useState(1);
 
   return (
     <>
@@ -102,12 +107,66 @@ function OverviewContent({ data }: { data: Overview }) {
           {riskData.items.length === 0 ? (
             <p className="py-2 text-body-sm text-fg-muted">All clear — no suspicious activity detected.</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {riskData.items.slice(0, 8).map((flag) => (
-                <li key={flag.id}>
+            <>
+              <ul className="divide-y divide-border">
+                {riskData.items.slice(0, 5).map((flag) => (
+                  <li key={flag.id}>
+                    <Link
+                      href={flag.actionHref}
+                      className="flex items-center justify-between gap-3 rounded-card px-2 py-2.5 hover:bg-muted"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            label={flag.severity.toUpperCase()}
+                            tone={flag.severity === "critical" ? "danger" : flag.severity === "warning" ? "pending" : "neutral"}
+                          />
+                          <span className="truncate text-ui font-medium text-fg">{flag.title}</span>
+                        </div>
+                        <p className="mt-0.5 truncate text-caption text-fg-muted">
+                          {flag.detail} · {formatDateTime(flag.detectedAt)}
+                        </p>
+                      </div>
+                      <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {riskData.items.length > 5 && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRiskPage(1);
+                      setRiskDrawerOpen(true);
+                    }}
+                    className="text-caption font-medium text-brand hover:underline"
+                  >
+                    See all ({riskData.items.length})
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </Panel>
+      )}
+
+      <Drawer
+        open={riskDrawerOpen}
+        onClose={() => setRiskDrawerOpen(false)}
+        title="Risk & suspicious activity"
+      >
+        {riskData && (
+          <div className="space-y-3">
+            <div className="rounded-card bg-muted px-4 py-2">
+              {riskData.items
+                .slice((riskPage - 1) * 10, riskPage * 10)
+                .map((flag) => (
                   <Link
+                    key={flag.id}
                     href={flag.actionHref}
-                    className="flex items-center justify-between gap-3 rounded-card px-2 py-2.5 hover:bg-muted"
+                    onClick={() => setRiskDrawerOpen(false)}
+                    className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-0 hover:opacity-80"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -123,12 +182,17 @@ function OverviewContent({ data }: { data: Overview }) {
                     </div>
                     <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      )}
+                ))}
+            </div>
+            <Pagination
+              page={riskPage}
+              pageSize={10}
+              total={riskData.items.length}
+              onPageChange={setRiskPage}
+            />
+          </div>
+        )}
+      </Drawer>
 
       <div>
         <ButtonLink href="/overview/recent-requests">View recent requests</ButtonLink>
