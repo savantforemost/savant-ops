@@ -3,7 +3,8 @@ import { ApiError, http } from "../http";
 import { db } from "../mock/db";
 import { forbidden, recordAudit, requireReason } from "../mock/guard";
 import { delay, fail, inList, matches, nextId, notFound, nowIso, paginate } from "../mock/utils";
-import type { CreateUserInput, DeleteUserInput, ListUsersParams, Paginated, User } from "../types";
+import type { AdminRole, CreateUserInput, DeleteUserInput, ListUsersParams, Paginated, User } from "../types";
+import { mapBackendRoles, toBackendRole } from "./session";
 
 interface BackendUser {
   id: string;
@@ -14,6 +15,7 @@ interface BackendUser {
   country: string;
   kycTier: string;
   role: string;
+  roles?: string[];
   isSuspended: boolean;
   suspensionReason?: string | null;
   createdAt: string;
@@ -38,6 +40,7 @@ function mapBackendUser(u: BackendUser): User {
     joinedAt: u.createdAt,
     openRequests: 0,
     professionalProfileId: null,
+    roles: mapBackendRoles(u.role, u.roles),
   };
 }
 
@@ -190,4 +193,17 @@ export function deleteUser(id: string, input: DeleteUserInput): Promise<void> {
   return Promise.reject(
     new ApiError("Hard-deleting accounts is disabled for financial audit compliance; suspend the account instead.", 501),
   );
+}
+
+/** SUPER_ADMIN: assign one or more staff roles to any user (empty array reverts to regular USER). */
+export async function assignUserRoles(id: string, staffRoles: AdminRole[]): Promise<User> {
+  if (USE_MOCKS) {
+    const user = db.users.find((u) => u.id === id);
+    if (!user) return notFound("User");
+    user.roles = staffRoles;
+    return delay(user);
+  }
+  const backendRoles = staffRoles.length > 0 ? staffRoles.map(toBackendRole) : ["USER"];
+  await http(endpoints.userRole(id), { method: "PATCH", body: { roles: backendRoles } });
+  return getUser(id);
 }

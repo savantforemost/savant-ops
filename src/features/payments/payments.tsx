@@ -73,11 +73,49 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
               [transactionTypeLabel[t.type], formatNaira(t.amount)],
               ["Release status", t.releaseStatus],
               ["Commission", `${t.commission}%`],
-              // A payout's own amount is the first row; don't repeat it.
               ...(t.type === "pro_payout" ? [] : [["Pro payout", formatNaira(t.proPayout)] as [string, string]]),
             ]}
           />
         </>
+      )}
+      footer={(t) => (
+        <div className="rounded-card border border-border bg-surface p-6">
+          <h2 className="text-title font-medium text-fg">Double-entry ledger</h2>
+          <p className="mt-1 text-body-sm text-fg-muted">
+            Immutable append-only debits and credits recorded for this escrow account.
+          </p>
+          {!t.ledgerEntries || t.ledgerEntries.length === 0 ? (
+            <p className="mt-4 text-body-sm text-fg-muted">No ledger entries recorded yet.</p>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-ui">
+                <thead>
+                  <tr className="border-b border-border text-caption text-fg-muted">
+                    <th className="py-2 pr-4 font-medium">Entry</th>
+                    <th className="py-2 pr-4 font-medium">Account</th>
+                    <th className="py-2 pr-4 font-medium">Amount</th>
+                    <th className="py-2 font-medium">Recorded</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.ledgerEntries.map((entry) => (
+                    <tr key={entry.id} className="border-b border-border last:border-0">
+                      <td className="py-2.5 pr-4">
+                        <Badge
+                          label={entry.entryType}
+                          tone={entry.entryType === "CREDIT" ? "success" : "info"}
+                        />
+                      </td>
+                      <td className="py-2.5 pr-4 font-medium text-fg">{entry.accountType}</td>
+                      <td className="py-2.5 pr-4 font-numeric text-fg">{formatNaira(entry.amount)}</td>
+                      <td className="py-2.5 text-fg-muted">{formatDateTime(entry.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
     />
   );

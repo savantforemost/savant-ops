@@ -66,6 +66,8 @@ export const endpoints = {
   jobs: "/admin/jobs",
   job: id("/admin/jobs"),
 
+  categories: "/catalog/categories",
+  category: id("/catalog/categories"),
   services: "/catalog/services",
   service: id("/catalog/services"),
 

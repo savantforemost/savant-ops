@@ -6,16 +6,26 @@ import { use, useState } from "react";
 import { PageContent } from "@/components/layout/page-header";
 import { BackButton, CardGrid, PersonHeader, ReadOnlyBanner, RecordStatus, useDetailCrumb } from "@/components/record/record";
 import { useCan, useCurrentAdmin } from "@/components/session/session-provider";
+import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { KeyValueCard } from "@/components/ui/key-value-card";
 import { accountStatusLabel, identityStatusLabel } from "@/config/statuses";
 import { useApi } from "@/hooks/use-api";
-import { api } from "@/lib/api";
+import { api, type AdminRole } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { roleDescription, roleTitle } from "@/lib/permissions";
 import { DeleteUserDialog, RestoreUserDialog, SuspendUserDialog } from "./user-dialogs";
 
-type Dialog = "suspend" | "restore" | "delete" | null;
+type Dialog = "suspend" | "restore" | "delete" | "roles" | null;
+
+const ASSIGNABLE_STAFF_ROLES: AdminRole[] = [
+  "super_admin",
+  "finance_admin",
+  "compliance_officer",
+  "dispute_arbitrator",
+  "support_agent",
+];
 
 export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -23,6 +33,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
   const viewer = useCurrentAdmin()?.role === "support_agent";
   const canSuspend = useCan("accounts.suspend");
   const canDelete = useCan("users.manage");
+  const canManageRoles = useCan("admins.manage");
   const [dialog, setDialog] = useState<Dialog>(null);
   const { data: user, error, refetch } = useApi(() => api.users.getUser(id), [id]);
   useDetailCrumb(user?.name);
@@ -44,8 +55,13 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
         subtitle={`${user.id} · ${suspended ? "Account suspended" : "Account details"}`}
         status={{ text: `${accountStatusLabel[user.accountStatus]} · ${identity}`, tone: suspended ? "danger" : "success" }}
         actions={
-          (canSuspend || canDelete) && (
+          (canSuspend || canDelete || canManageRoles) && (
             <>
+              {canManageRoles && (
+                <Button size="lg" variant="neutral" onClick={() => setDialog("roles")}>
+                  Assign staff roles
+                </Button>
+              )}
               {canSuspend &&
                 (suspended ? (
                   <Button size="lg" onClick={() => setDialog("restore")}>
@@ -87,6 +103,12 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
               ["Market", user.market],
               ["Joined", formatDate(user.joinedAt)],
               ["Account status", accountStatusLabel[user.accountStatus]],
+              [
+                "Staff roles",
+                user.roles && user.roles.length > 0
+                  ? user.roles.map((r) => roleTitle[r]).join(", ")
+                  : "Regular user",
+              ],
             ]}
           />
           <KeyValueCard
@@ -121,6 +143,55 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
       <SuspendUserDialog user={user} open={dialog === "suspend"} onClose={close} />
       <RestoreUserDialog user={user} open={dialog === "restore"} onClose={close} />
       <DeleteUserDialog user={user} open={dialog === "delete"} onClose={close} onDeleted={() => router.push("/users")} />
+      {dialog === "roles" && (
+        <ActionDialog
+          open
+          onClose={close}
+          title="Assign staff roles"
+          description={`Select one or more staff roles for ${user.name}. Uncheck all to revert to a regular user.`}
+          initialValues={{ selected: (user.roles ?? []) as AdminRole[] }}
+          fields={(v, set) => (
+            <div className="space-y-2.5">
+              {ASSIGNABLE_STAFF_ROLES.map((r) => {
+                const checked = v.selected.includes(r);
+                return (
+                  <label
+                    key={r}
+                    className="flex cursor-pointer items-start gap-3 rounded-card border border-border bg-surface p-3 hover:bg-muted"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? [...v.selected, r]
+                          : v.selected.filter((x) => x !== r);
+                        set({ selected: next });
+                      }}
+                      className="mt-0.5 size-4 accent-brand"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-ui font-medium text-fg">{roleTitle[r]}</span>
+                      <span className="mt-0.5 block text-caption text-fg-muted">{roleDescription[r]}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          isValid={() => true}
+          confirmLabel="Save roles"
+          submit={(v) => api.users.assignUserRoles(user.id, v.selected)}
+          success={(updated) => ({
+            title: "Staff roles updated",
+            description:
+              updated.roles && updated.roles.length > 0
+                ? `${updated.name} now has: ${updated.roles.map((r) => roleTitle[r]).join(", ")}.`
+                : `${updated.name} is now a regular user (staff access removed).`,
+          })}
+          failureTitle="Could not update roles"
+        />
+      )}
     </PageContent>
   );
 }

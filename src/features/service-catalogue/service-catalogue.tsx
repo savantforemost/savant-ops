@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { FolderTree, Plus } from "lucide-react";
 import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
 import { useCan } from "@/components/session/session-provider";
@@ -10,10 +10,13 @@ import { ActionDialog } from "@/components/ui/action-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/components/ui/data-table";
+import { Drawer } from "@/components/ui/drawer";
 import { TextInput } from "@/components/ui/field";
 import { KeyValueCard } from "@/components/ui/key-value-card";
 import { optionsOf, serviceStatus } from "@/config/statuses";
+import { useApi } from "@/hooks/use-api";
 import { api, type Service } from "@/lib/api";
+import type { CatalogCategory } from "@/lib/api/services/records";
 import { formatDate, formatNaira } from "@/lib/format";
 
 const priceFloor = (s: Service) => (s.priceFloor === null || s.priceFloor === 0 ? "No floor (any amount)" : formatNaira(s.priceFloor));
@@ -31,12 +34,19 @@ export function ServiceCatalogueView() {
   const router = useRouter();
   const canManage = useCan("catalog.manage");
   const [adding, setAdding] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<CatalogCategory | null>(null);
+  const { data: categories, refetch: refetchCategories } = useApi(
+    () => (categoriesOpen ? api.categories.list() : Promise.resolve([])),
+    [categoriesOpen],
+  );
 
   return (
     <>
       <ListScreen
         title="Service catalogue"
-        description="Manage the service taxonomy, minimum price floors, and availability."
+        description="Manage the service taxonomy, categories, minimum price floors, and availability."
         entity="services"
         tabs={[
           { value: "all", label: "All services" },
@@ -51,13 +61,127 @@ export function ServiceCatalogueView() {
         onRowClick={(s) => router.push(`/service-catalogue/${s.id}`)}
         actions={
           canManage ? (
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              <Plus className="size-3.75" aria-hidden />
-              Add service
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="neutral" onClick={() => setCategoriesOpen(true)}>
+                <FolderTree className="size-3.75" aria-hidden />
+                Categories
+              </Button>
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                <Plus className="size-3.75" aria-hidden />
+                Add service
+              </Button>
+            </div>
           ) : undefined
         }
       />
+
+      <Drawer
+        open={categoriesOpen}
+        onClose={() => setCategoriesOpen(false)}
+        title="Service categories"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-body-sm text-fg-muted">Create or rename marketplace trade categories.</p>
+            <Button variant="primary" size="md" onClick={() => setAddingCategory(true)}>
+              <Plus className="size-3.75" aria-hidden />
+              Add category
+            </Button>
+          </div>
+          <div className="space-y-2.5">
+            {!categories || categories.length === 0 ? (
+              <p className="text-body-sm text-fg-muted">No categories found yet.</p>
+            ) : (
+              categories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-ui font-medium text-fg">{cat.name}</p>
+                    <p className="truncate text-caption text-fg-muted">{cat.slug}</p>
+                  </div>
+                  <Button variant="neutral" size="md" onClick={() => setEditingCategory(cat)}>
+                    Rename
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </Drawer>
+
+      {addingCategory && (
+        <ActionDialog
+          open
+          onClose={() => {
+            setAddingCategory(false);
+            refetchCategories();
+          }}
+          title="Add service category"
+          description="Create a new top-level category for grouping trade services."
+          initialValues={{ name: "", slug: "" }}
+          fields={(v, set) => (
+            <>
+              <TextInput
+                label="Category name"
+                placeholder="e.g. Home Electrical"
+                value={v.name}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                  set({ name, slug: v.slug ? v.slug : slug });
+                }}
+                required
+              />
+              <TextInput
+                label="Slug"
+                placeholder="home-electrical"
+                value={v.slug}
+                onChange={(e) => set({ slug: e.target.value })}
+                required
+              />
+            </>
+          )}
+          isValid={(v) => v.name.trim().length >= 2 && /^[a-z0-9-]+$/.test(v.slug.trim())}
+          confirmLabel="Create category"
+          submit={(v) => api.categories.create({ name: v.name.trim(), slug: v.slug.trim() })}
+          success={(c) => ({
+            title: "Category created",
+            description: `${c.name} has been added to the catalogue.`,
+          })}
+          failureTitle="Could not create category"
+        />
+      )}
+
+      {editingCategory && (
+        <ActionDialog
+          open
+          onClose={() => {
+            setEditingCategory(null);
+            refetchCategories();
+          }}
+          title="Rename category"
+          description={`Update the display name for ${editingCategory.name}.`}
+          initialValues={{ name: editingCategory.name }}
+          fields={(v, set) => (
+            <TextInput
+              label="Category name"
+              value={v.name}
+              onChange={(e) => set({ name: e.target.value })}
+              required
+            />
+          )}
+          isValid={(v) => v.name.trim().length >= 2}
+          confirmLabel="Save name"
+          submit={(v) => api.categories.update(editingCategory.id, { name: v.name.trim() })}
+          success={(c) => ({
+            title: "Category updated",
+            description: `Category renamed to ${c.name}.`,
+          })}
+          failureTitle="Could not update category"
+        />
+      )}
 
       {adding && (
         <ActionDialog

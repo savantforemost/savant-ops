@@ -64,6 +64,7 @@ export interface User {
   joinedAt: ISODate;
   openRequests: number;
   professionalProfileId: ID | null;
+  roles?: AdminRole[];
 }
 
 export interface ListUsersParams extends ListParams {
@@ -219,6 +220,16 @@ export interface ListServicesParams extends ListParams {
 export type TransactionType = "client_payment" | "pro_payout" | "refund";
 export type TransactionStatus = "held" | "pending" | "refunded" | "failed";
 
+export interface LedgerEntry {
+  id: ID;
+  transactionGroupId: ID;
+  entryType: "DEBIT" | "CREDIT" | string;
+  accountType: string;
+  amount: number;
+  currency: string;
+  createdAt: ISODate;
+}
+
 export interface Transaction {
   id: ID; // TX-00182
   jobId: ID;
@@ -231,6 +242,7 @@ export interface Transaction {
   commission: number;
   proPayout: number;
   updatedAt: ISODate;
+  ledgerEntries?: LedgerEntry[];
 }
 
 export interface ListTransactionsParams extends ListParams {

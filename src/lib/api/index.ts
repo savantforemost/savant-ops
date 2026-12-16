@@ -18,6 +18,7 @@ export const api = {
   professionals,
   identityChecks: records.identityChecks,
   jobs: records.jobs,
+  categories: records.categories,
   services: records.services,
   transactions: records.transactions,
   disputes: records.disputes,

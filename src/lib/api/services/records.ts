@@ -266,7 +266,49 @@ export const services = {
   },
 };
 
+export interface CatalogCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  isActive?: boolean;
+}
+
+export const categories = {
+  async list(): Promise<CatalogCategory[]> {
+    if (USE_MOCKS) {
+      return delay([
+        { id: "home-services", name: "Home services", slug: "home-services", isActive: true },
+      ]);
+    }
+    const raw = await http<CatalogCategory[] | { items: CatalogCategory[] }>(endpoints.categories);
+    return Array.isArray(raw) ? raw : (raw.items ?? []);
+  },
+  async create(input: { name: string; slug: string; description?: string }): Promise<CatalogCategory> {
+    if (USE_MOCKS) {
+      return delay({ id: input.slug, name: input.name, slug: input.slug, description: input.description, isActive: true });
+    }
+    return http<CatalogCategory>(endpoints.categories, { method: "POST", body: input });
+  },
+  async update(id: string, input: { name?: string; description?: string; isActive?: boolean }): Promise<CatalogCategory> {
+    if (USE_MOCKS) {
+      return delay({ id, name: input.name ?? "Category", slug: id, description: input.description, isActive: input.isActive ?? true });
+    }
+    return http<CatalogCategory>(endpoints.category(id), { method: "PATCH", body: input });
+  },
+};
+
 /* ---------- Transactions / Escrow ---------- */
+
+interface BackendLedgerEntry {
+  id: string;
+  transactionGroupId: string;
+  entryType: string;
+  accountType: string;
+  amountSubunits: string;
+  currency: string;
+  createdAt: string;
+}
 
 interface BackendTransaction {
   id: string;
@@ -277,6 +319,7 @@ interface BackendTransaction {
   providerReference: string | null;
   paymentMethod: string | null;
   updatedAt: string;
+  ledgerEntries?: BackendLedgerEntry[];
 }
 
 function mapTransaction(t: BackendTransaction): Transaction {
@@ -301,6 +344,15 @@ function mapTransaction(t: BackendTransaction): Transaction {
     commission: 0,
     proPayout: 0,
     updatedAt: t.updatedAt,
+    ledgerEntries: t.ledgerEntries?.map((l) => ({
+      id: l.id,
+      transactionGroupId: l.transactionGroupId,
+      entryType: l.entryType,
+      accountType: l.accountType,
+      amount: toNaira(l.amountSubunits),
+      currency: l.currency,
+      createdAt: l.createdAt,
+    })),
   };
 }
 
