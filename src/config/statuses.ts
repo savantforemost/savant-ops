@@ -64,7 +64,7 @@ export const identityResult: Record<IdentityResult, BadgeSpec> = {
 
 export const providerStatusLabel: Record<ProviderStatus, string> = {
   matched: "Matched",
-  consent_pending: "Consent pending",
+  consent_pending: "Under review",
   check_failed: "Check failed",
 };
 

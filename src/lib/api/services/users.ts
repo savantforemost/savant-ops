@@ -75,12 +75,29 @@ export async function getUser(id: string): Promise<User> {
   const res = await http<{
     profile: BackendUser;
     addresses: Array<{ city?: string | null; state?: string | null }>;
-    verifications: Array<{ outcome?: string | null }>;
+    verifications: Array<{
+      id: string;
+      country: string;
+      idType: string;
+      outcome: string;
+      failureReason?: string | null;
+      createdAt: string;
+    }>;
+    sessions?: Array<{
+      id: string;
+      deviceFingerprint: string | null;
+      ipAddress: string | null;
+      userAgent: string | null;
+      isRevoked: boolean;
+      lastActiveAt: string;
+    }>;
   }>(endpoints.user(id));
   const mapped = mapBackendUser(res.profile);
   const firstAddr = res.addresses?.[0];
   if (firstAddr) {
-    mapped.location = [firstAddr.city, firstAddr.state].filter(Boolean).join(", ") || null;
+    const parts = [firstAddr.city, firstAddr.state].filter(Boolean) as string[];
+    const unique = parts.filter((v, idx) => parts.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx);
+    mapped.location = unique.join(", ") || null;
   }
   const latestOutcome = res.verifications?.[0]?.outcome;
   if (mapped.identityStatus !== "verified" && latestOutcome) {
@@ -91,6 +108,15 @@ export async function getUser(id: string): Promise<User> {
           ? "failed"
           : "pending";
   }
+  mapped.verifications = (res.verifications ?? []).map((v) => ({
+    id: v.id,
+    country: v.country,
+    idType: v.idType,
+    outcome: v.outcome,
+    failureReason: v.failureReason ?? null,
+    createdAt: v.createdAt,
+  }));
+  mapped.sessions = res.sessions ?? [];
   return mapped;
 }
 

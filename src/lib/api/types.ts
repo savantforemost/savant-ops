@@ -48,6 +48,24 @@ export type AccountStatus = "active" | "suspended";
 export type IdentityStatus = "verified" | "pending" | "failed" | "not_started";
 export type AccountType = "customer";
 
+export interface UserSessionSummary {
+  id: ID;
+  deviceFingerprint: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  isRevoked: boolean;
+  lastActiveAt: ISODate;
+}
+
+export interface UserKycSummary {
+  id: ID;
+  country: string;
+  idType: string;
+  outcome: string;
+  failureReason: string | null;
+  createdAt: ISODate;
+}
+
 export interface User {
   id: ID; // USR-00382
   name: string;
@@ -65,6 +83,8 @@ export interface User {
   openRequests: number;
   professionalProfileId: ID | null;
   roles?: AdminRole[];
+  sessions?: UserSessionSummary[];
+  verifications?: UserKycSummary[];
 }
 
 export interface ListUsersParams extends ListParams {
@@ -116,6 +136,7 @@ export interface Professional {
   city: string; // Lagos
   status: ProfessionalStatus;
   tier: ProfessionalTier;
+  isOnline?: boolean;
   checklist: GoLiveChecklist;
   /** Commission percentage, e.g. 15 or 20. */
   commission: number;

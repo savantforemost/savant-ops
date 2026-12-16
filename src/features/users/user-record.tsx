@@ -7,13 +7,14 @@ import { PageContent } from "@/components/layout/page-header";
 import { BackButton, CardGrid, PersonHeader, ReadOnlyBanner, RecordStatus, useDetailCrumb } from "@/components/record/record";
 import { useCan, useCurrentAdmin } from "@/components/session/session-provider";
 import { ActionDialog } from "@/components/ui/action-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { KeyValueCard } from "@/components/ui/key-value-card";
 import { accountStatusLabel, identityStatusLabel } from "@/config/statuses";
 import { useApi } from "@/hooks/use-api";
 import { api, type AdminRole } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { roleDescription, roleTitle } from "@/lib/permissions";
 import { DeleteUserDialog, RestoreUserDialog, SuspendUserDialog } from "./user-dialogs";
 
@@ -125,12 +126,81 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                   (user.professionalProfileId ?? "Not created")
                 ),
               ],
-              ["Linked devices", "Restricted"],
-              ["Consent records", "Restricted"],
+              ["Linked devices", `${user.sessions?.filter((s) => !s.isRevoked).length ?? 0} active / ${user.sessions?.length ?? 0} total`],
+              [
+                "Live server logs",
+                canManageRoles ? (
+                  <Link href={`/server-logs?search=${encodeURIComponent(user.id)}`} className="text-brand hover:underline">
+                    Trace requests →
+                  </Link>
+                ) : (
+                  "Super Admin only"
+                ),
+              ],
             ]}
           />
         </CardGrid>
       )}
+
+      {(user.verifications?.length || user.sessions?.length) ? (
+        <CardGrid>
+          <div className="space-y-3 rounded-card border border-border bg-surface p-5">
+            <h2 className="text-ui font-medium text-fg">KYC verification history</h2>
+            {!user.verifications?.length ? (
+              <p className="text-caption text-fg-muted">No KYC checks submitted yet.</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {user.verifications.map((v) => (
+                  <Link
+                    key={v.id}
+                    href={`/identity-checks/${v.id}`}
+                    className="flex items-center justify-between gap-3 py-2.5 text-caption hover:bg-muted/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-fg">
+                        {v.country} · {v.idType}
+                      </p>
+                      <p className="truncate text-fg-muted">
+                        {v.failureReason || formatDateTime(v.createdAt)}
+                      </p>
+                    </div>
+                    <Badge
+                      label={v.outcome}
+                      tone={v.outcome === "PASSED" ? "success" : v.outcome === "FAILED" ? "danger" : "pending"}
+                    />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 rounded-card border border-border bg-surface p-5">
+            <h2 className="text-ui font-medium text-fg">Device sessions</h2>
+            {!user.sessions?.length ? (
+              <p className="text-caption text-fg-muted">No recorded sessions.</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {user.sessions.slice(0, 8).map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-caption">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-fg">
+                        {s.ipAddress ?? "Unknown IP"} · {s.deviceFingerprint?.slice(0, 20) ?? "Device"}
+                      </p>
+                      <p className="truncate text-fg-muted">
+                        Last active {formatDateTime(s.lastActiveAt)}
+                      </p>
+                    </div>
+                    <Badge
+                      label={s.isRevoked ? "Revoked" : "Active"}
+                      tone={s.isRevoked ? "neutral" : "success"}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </CardGrid>
+      ) : null}
 
       {!viewer && (
         <Callout>

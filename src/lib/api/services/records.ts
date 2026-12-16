@@ -30,6 +30,7 @@ const toNaira = (subunits: string | number | null | undefined): number => {
 interface BackendKycItem {
   id: string;
   userId?: string;
+  userFullName?: string | null;
   country: string;
   idType: string;
   provider: string;
@@ -45,7 +46,7 @@ function mapKyc(c: BackendKycItem): IdentityCheck {
   return {
     id: c.id,
     subjectId: c.userId ?? "—",
-    subjectName: c.userId ? `User ${c.userId.slice(0, 8)}` : "Unknown",
+    subjectName: c.userFullName || (c.userId ? `User ${c.userId.slice(0, 8)}` : "Unknown"),
     method: c.idType === "BVN" ? "BVN" : "NIN",
     result,
     providerStatus,

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { RefreshCw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,9 +31,10 @@ const POLL_INTERVALS = [
 
 export function ServerLogsView() {
   const apiEnv = useSessionStore((s) => s.apiEnv);
+  const searchParams = useSearchParams();
   const [level, setLevel] = useState<ServerLogLevel | "all">("all");
   const [source, setSource] = useState<ServerLogSource | "all">("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
   const [pollMs, setPollMs] = useState<number>(5000);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -214,7 +216,7 @@ export function ServerLogsView() {
                 <span className="min-w-0 flex-1 truncate text-fg">{row.message}</span>
                 {row.userId && (
                   <span className="shrink-0 rounded-pill bg-lav px-2 py-0.5 text-[10px] text-brand">
-                    user:{row.userId.slice(0, 8)}
+                    {row.userName || `user:${row.userId.slice(0, 8)}`}
                   </span>
                 )}
                 {row.ip && (
@@ -250,14 +252,16 @@ export function ServerLogsView() {
                     <Link
                       href={`/users/${selected.userId}`}
                       onClick={() => setSelected(null)}
-                      className="font-mono text-brand hover:underline"
+                      className="text-brand hover:underline"
                     >
-                      {selected.userId}
+                      {selected.userName ? `${selected.userName} (${selected.userId.slice(0, 8)})` : selected.userId}
                     </Link>
                   ) : (
                     "Unauthenticated / System"
                   ),
                 ],
+                ...(selected.userEmail ? ([["Email", selected.userEmail]] as [string, string][]) : []),
+                ...(selected.userRole ? ([["Role", selected.userRole]] as [string, string][]) : []),
                 ["IP address", selected.ip ?? "—"],
                 [
                   "Client app",

@@ -44,7 +44,6 @@ const tabs = [
 const filters = [
   { key: "status", label: "Status", options: optionsOf(userStatus) },
   { key: "identityStatus", label: "Identity status", options: optionsOf(identityStatusLabel) },
-  { key: "location", label: "Location", options: ["Abuja", "Enugu", "Kano", "Lagos"].map((l) => ({ value: l, label: l })) },
 ];
 
 export function UsersView() {

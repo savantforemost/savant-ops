@@ -22,10 +22,16 @@ const columns: Column<Professional>[] = [
       </span>
     ),
   },
-  { key: "service", header: "Service", width: "w-51", cell: (p) => p.service },
-  { key: "area", header: "Area", width: "w-36", cell: (p) => p.area },
-  { key: "status", header: "Status", width: "w-33", cell: (p) => <Badge {...proStatus[p.status]} /> },
-  { key: "tier", header: "Tier", width: "w-45", cell: (p) => <Badge {...proTier[p.tier]} /> },
+  { key: "service", header: "Service", width: "w-48", cell: (p) => p.service },
+  { key: "area", header: "Area", width: "w-32", cell: (p) => p.area },
+  {
+    key: "availability",
+    header: "Availability",
+    width: "w-28",
+    cell: (p) => <Badge label={p.isOnline ? "Online" : "Offline"} tone={p.isOnline ? "success" : "neutral"} />,
+  },
+  { key: "status", header: "Status", width: "w-30", cell: (p) => <Badge {...proStatus[p.status]} /> },
+  { key: "tier", header: "Tier", width: "w-40", cell: (p) => <Badge {...proTier[p.tier]} /> },
   { key: "checklist", header: "Checklist", cell: (p) => `${checklistDone(p)} / ${checklistTotal(p)}` },
 ];
 
@@ -39,12 +45,6 @@ const tabs = [
 const filters = [
   { key: "status", label: "Status", options: optionsOf(proStatus) },
   { key: "tier", label: "Verification tier", options: optionsOf(proTier) },
-  { key: "area", label: "Service area", options: ["Enugu", "Ikeja", "Lekki", "Yaba"].map((a) => ({ value: a, label: a })) },
-  {
-    key: "service",
-    label: "Service",
-    options: ["AC repair", "Carpentry", "Cleaning", "Digital services", "Electrical", "Generator repair", "Painting", "Plumbing"].map((s) => ({ value: s, label: s })),
-  },
 ];
 
 export function ProfessionalsView() {

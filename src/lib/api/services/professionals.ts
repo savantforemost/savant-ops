@@ -16,6 +16,7 @@ interface BackendProSummary {
   city: string | null;
   state: string | null;
   isSavantCertified: boolean;
+  isOnline?: boolean;
   primaryServiceName?: string | null;
   hasLocation?: boolean;
   hasPayoutAccount?: boolean;
@@ -34,6 +35,7 @@ interface BackendProDetail {
   location?: { lat: number; lng: number } | null;
   accountNumberMasked?: string | null;
   isSavantCertified: boolean;
+  isOnline?: boolean;
   savantCertifiedAt?: string | null;
   savantCertifiedByAdminId?: string | null;
   services?: Array<{ serviceName: string }>;
@@ -73,6 +75,7 @@ function mapProSummary(p: BackendProSummary, pricingMap: Map<string, CountryPric
     city: p.state ?? p.country ?? "—",
     status: isVerified ? "verified" : "draft",
     tier,
+    isOnline: Boolean(p.isOnline),
     checklist: {
       tradeService: Boolean(p.primaryServiceName || isVerified),
       serviceArea: Boolean(p.hasLocation ?? p.city ?? isVerified),
@@ -99,6 +102,7 @@ function mapProDetail(p: BackendProDetail, pricingMap: Map<string, CountryPricin
     city: p.state ?? "—",
     status: isVerified ? "verified" : "draft",
     tier,
+    isOnline: Boolean(p.isOnline),
     checklist: {
       tradeService: (p.services?.length ?? 0) > 0,
       serviceArea: Boolean(p.location),

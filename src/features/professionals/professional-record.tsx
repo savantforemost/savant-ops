@@ -68,6 +68,7 @@ export function ProfessionalRecord({ params }: { params: Promise<{ id: string }>
             ["Service", pro.service],
             ["Service area", serviceArea(pro)],
             ["Status", pro.status.toUpperCase()],
+            ["Availability", pro.isOnline ? "Online" : "Offline"],
             ["Tier", proTier[pro.tier].label],
             ["Commission", `${pro.commission}%`],
           ]}

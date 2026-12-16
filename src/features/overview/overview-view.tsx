@@ -5,12 +5,13 @@ import { ChevronRight } from "lucide-react";
 import { DonutChart } from "@/components/charts/donut-chart";
 import { LineChart, type SeriesColors } from "@/components/charts/line-chart";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Panel, Skeleton } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { useApi } from "@/hooks/use-api";
 import { api, type Metric, type Overview } from "@/lib/api";
-import { formatNumber, formatPeriod } from "@/lib/format";
+import { formatDateTime, formatNumber, formatPeriod } from "@/lib/format";
 
 const colors: SeriesColors = {
   requests: { stroke: "stroke-chart-requests", fill: "bg-chart-requests" },
@@ -39,6 +40,7 @@ export function OverviewView() {
 function OverviewContent({ data }: { data: Overview }) {
   const { metrics } = data;
   const openTotal = data.openRequestsByType.reduce((s, x) => s + x.value, 0);
+  const { data: riskData } = useApi(() => api.riskFlags.list().catch(() => null), []);
 
   return (
     <>
@@ -87,6 +89,46 @@ function OverviewContent({ data }: { data: Overview }) {
           </ul>
         </Panel>
       </div>
+
+      {riskData && (
+        <Panel
+          title="Risk & suspicious activity"
+          description={
+            riskData.total === 0
+              ? "No active payout holds, repeated KYC failures, or high-dispute flags"
+              : `${riskData.total} active flag${riskData.total === 1 ? "" : "s"}${riskData.criticalCount > 0 ? ` · ${riskData.criticalCount} critical` : ""}`
+          }
+        >
+          {riskData.items.length === 0 ? (
+            <p className="py-2 text-body-sm text-fg-muted">All clear — no suspicious activity detected.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {riskData.items.slice(0, 8).map((flag) => (
+                <li key={flag.id}>
+                  <Link
+                    href={flag.actionHref}
+                    className="flex items-center justify-between gap-3 rounded-card px-2 py-2.5 hover:bg-muted"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          label={flag.severity.toUpperCase()}
+                          tone={flag.severity === "critical" ? "danger" : flag.severity === "warning" ? "pending" : "neutral"}
+                        />
+                        <span className="truncate text-ui font-medium text-fg">{flag.title}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-caption text-fg-muted">
+                        {flag.detail} · {formatDateTime(flag.detectedAt)}
+                      </p>
+                    </div>
+                    <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
 
       <div>
         <ButtonLink href="/overview/recent-requests">View recent requests</ButtonLink>

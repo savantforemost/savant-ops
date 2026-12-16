@@ -2,6 +2,7 @@ import * as notifications from "./services/notifications";
 import * as overview from "./services/overview";
 import * as professionals from "./services/professionals";
 import * as records from "./services/records";
+import * as riskFlags from "./services/risk-flags";
 import { search } from "./services/search";
 import * as serverLogs from "./services/server-logs";
 import * as session from "./services/session";
@@ -17,6 +18,7 @@ export const api = {
   search,
   overview,
   notifications,
+  riskFlags,
   users,
   professionals,
   identityChecks: records.identityChecks,

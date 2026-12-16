@@ -48,6 +48,7 @@ export const endpoints = {
 
   overview: "/admin/overview",
   notifications: "/admin/notifications",
+  riskFlags: "/admin/risk-flags",
   recentRequests: "/admin/jobs",
 
   users: "/admin/users",
