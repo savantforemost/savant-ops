@@ -21,6 +21,7 @@ const MARKET_SCOPED_GET_PATHS = new Set([
   "admin/pros",
   "admin/jobs",
   "admin/transactions",
+  "admin/disputes",
 ]);
 
 function parseOpsCountry(raw: string | null): string | null {
