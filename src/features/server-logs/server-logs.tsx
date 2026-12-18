@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, Search } from "lucide-react";
@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { ErrorState } from "@/components/ui/error-state";
 import { KeyValueCard } from "@/components/ui/key-value-card";
-import { Pagination } from "@/components/ui/pagination";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { ServerLogEntry, ServerLogLevel, ServerLogSource } from "@/lib/api/services/server-logs";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
@@ -30,6 +29,8 @@ const POLL_INTERVALS = [
   { value: 30000, label: "30s" },
 ] as const;
 
+const FETCH_STEP = 150;
+
 export function ServerLogsView() {
   const apiEnv = useSessionStore((s) => s.apiEnv);
   const searchParams = useSearchParams();
@@ -38,60 +39,137 @@ export function ServerLogsView() {
   const [userIdFilter, setUserIdFilter] = useState(() => searchParams.get("userId") ?? "");
   const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
   const [pollMs, setPollMs] = useState<number>(5000);
-  const [loading, setLoading] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [fetchLimit, setFetchLimit] = useState(FETCH_STEP);
+  const [maxBackendLimit, setMaxBackendLimit] = useState<number | null>(null);
+  const requestKey = JSON.stringify([apiEnv, level, source, userIdFilter, search, fetchLimit, refreshNonce]);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const loading = settledKey !== requestKey;
   const [error, setError] = useState<Error | null>(null);
   const [items, setItems] = useState<ServerLogEntry[]>([]);
   const [totalBuffered, setTotalBuffered] = useState(0);
   const [lastFetchMs, setLastFetchMs] = useState<number | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [selected, setSelected] = useState<ServerLogEntry | null>(null);
-  const [page, setPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [lastEnv, setLastEnv] = useState(apiEnv);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const lastGoodLimitRef = useRef(FETCH_STEP);
+  const itemCountRef = useRef(0);
+
+  const resetPaging = () => {
+    setVisibleCount(PAGE_SIZE);
+    setFetchLimit(FETCH_STEP);
+    setMaxBackendLimit(null);
+  };
 
   if (apiEnv !== lastEnv) {
     setLastEnv(apiEnv);
-    setPage(1);
+    resetPaging();
   }
 
-  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageItems = items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const visibleItems = items.slice(0, visibleCount);
+  const hasActiveFilter =
+    level !== "all" || source !== "all" || Boolean(userIdFilter) || search.trim().length > 0;
+  const hasMoreLocal = visibleCount < items.length;
+  const canFetchMore =
+    !error &&
+    items.length >= fetchLimit &&
+    items.length < totalBuffered &&
+    (maxBackendLimit === null || fetchLimit < maxBackendLimit);
+  const hasMore = hasMoreLocal || canFetchMore;
+  const fetchingMore = loading && fetchLimit > FETCH_STEP && items.length > 0 && visibleCount > items.length;
+  const serverCapped =
+    !loading &&
+    !hasActiveFilter &&
+    items.length < totalBuffered &&
+    !canFetchMore &&
+    (maxBackendLimit !== null || items.length < fetchLimit);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const started = performance.now();
-    try {
-      const res = await api.serverLogs.list({
-        level: level === "all" ? undefined : level,
-        source: source === "all" ? undefined : source,
-        userId: userIdFilter || undefined,
-        search,
-        limit: 150,
-      });
-      setItems(res.items);
-      setTotalBuffered(res.totalBuffered);
-      setPage((prev) => Math.min(prev, Math.max(1, Math.ceil(res.items.length / PAGE_SIZE))));
-      setLastFetchMs(Math.round(performance.now() - started));
-      setLastUpdated(new Date().toLocaleTimeString());
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error("Could not load server logs."));
-    } finally {
-      setLoading(false);
+  const load = useCallback(() => {
+    setRefreshNonce((n) => n + 1);
+  }, []);
+
+  const loadMore = useCallback(() => {
+    if (visibleCount < items.length) {
+      setVisibleCount((prev) => Math.min(items.length, prev + PAGE_SIZE));
+      return;
     }
-  }, [level, source, userIdFilter, search]);
+    if (!loading && canFetchMore) {
+      const target = Math.min(totalBuffered, fetchLimit + FETCH_STEP);
+      const nextLimit = maxBackendLimit !== null ? Math.min(maxBackendLimit, target) : target;
+      if (nextLimit > fetchLimit) {
+        setFetchLimit(nextLimit);
+        setVisibleCount((prev) => prev + PAGE_SIZE);
+      }
+    }
+  }, [visibleCount, items.length, loading, canFetchMore, totalBuffered, fetchLimit, maxBackendLimit]);
 
   useEffect(() => {
-    void load();
-  }, [load, apiEnv]);
+    let cancelled = false;
+    const run = async () => {
+      const started = performance.now();
+      try {
+        const res = await api.serverLogs.list({
+          level: level === "all" ? undefined : level,
+          source: source === "all" ? undefined : source,
+          userId: userIdFilter || undefined,
+          search,
+          limit: fetchLimit,
+        });
+        if (cancelled) return;
+        lastGoodLimitRef.current = fetchLimit;
+        itemCountRef.current = res.items.length;
+        setError(null);
+        setItems(res.items);
+        setTotalBuffered(res.totalBuffered);
+        setVisibleCount((prev) => Math.max(PAGE_SIZE, Math.min(prev, res.items.length)));
+        setLastFetchMs(Math.round(performance.now() - started));
+        setLastUpdated(new Date().toLocaleTimeString());
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 400 && fetchLimit > FETCH_STEP && itemCountRef.current > 0) {
+          // Backend rejected a larger limit (e.g. DTO @Max); preserve loaded logs and cap future fetches.
+          const fallback = Math.max(FETCH_STEP, Math.min(lastGoodLimitRef.current, fetchLimit - 1));
+          setMaxBackendLimit(fallback);
+          setFetchLimit(fallback);
+          setVisibleCount((prev) => Math.min(prev, itemCountRef.current));
+          return;
+        }
+        setError(err instanceof Error ? err : new Error("Could not load server logs."));
+      } finally {
+        if (!cancelled) setSettledKey(requestKey);
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey, level, source, userIdFilter, search, fetchLimit]);
 
   useEffect(() => {
     if (pollMs <= 0) return;
     const timer = window.setInterval(() => {
-      void load();
+      setRefreshNonce((n) => n + 1);
     }, pollMs);
     return () => window.clearInterval(timer);
-  }, [pollMs, load]);
+  }, [pollMs]);
+
+  useEffect(() => {
+    if (!hasMore || loading) return;
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMore();
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadMore]);
 
   return (
     <div className="mx-auto w-full max-w-310 space-y-4 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-6 lg:px-7">
@@ -151,7 +229,7 @@ export function ServerLogsView() {
                 type="button"
                 onClick={() => {
                   setLevel(lv);
-                  setPage(1);
+                  resetPaging();
                 }}
                 className={cn(
                   "shrink-0 rounded-card px-2.5 py-1 text-caption font-medium capitalize whitespace-nowrap transition-colors",
@@ -170,7 +248,7 @@ export function ServerLogsView() {
                 type="button"
                 onClick={() => {
                   setSource(src);
-                  setPage(1);
+                  resetPaging();
                 }}
                 className={cn(
                   "shrink-0 rounded-card px-2.5 py-1 text-caption font-medium uppercase whitespace-nowrap transition-colors",
@@ -190,7 +268,7 @@ export function ServerLogsView() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              setPage(1);
+              resetPaging();
             }}
             placeholder="Filter by path, status, requestId…"
             className="h-control w-full rounded-control border border-border bg-surface pr-3 pl-9 text-body text-fg outline-none focus:border-brand sm:text-ui"
@@ -206,7 +284,7 @@ export function ServerLogsView() {
               type="button"
               onClick={() => {
                 setUserIdFilter("");
-                setPage(1);
+                resetPaging();
               }}
               className="hover:underline"
               aria-label="Clear user filter"
@@ -228,7 +306,7 @@ export function ServerLogsView() {
               </div>
             ) : (
               <div className="divide-y divide-border font-mono text-caption">
-                {pageItems.map((row) => (
+                {visibleItems.map((row) => (
               <button
                 key={row.id}
                 type="button"
@@ -282,8 +360,31 @@ export function ServerLogsView() {
               </div>
             )}
           </div>
-          {lastUpdated !== null && (
-            <Pagination page={currentPage} pageSize={PAGE_SIZE} total={items.length} onPageChange={setPage} />
+          {lastUpdated !== null && items.length > 0 && (
+            <div
+              ref={sentinelRef}
+              className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-1 py-2.5 text-caption text-fg-muted sm:px-2.5 sm:text-ui"
+            >
+              <span>
+                Showing {visibleItems.length} of {items.length} {items.length === 1 ? "log" : "logs"}
+                {!hasActiveFilter && totalBuffered > items.length ? ` (${totalBuffered} buffered)` : ""}
+              </span>
+              {fetchingMore ? (
+                <span>Loading more logs…</span>
+              ) : hasMore ? (
+                <button
+                  type="button"
+                  onClick={loadMore}
+                  className="font-medium text-brand hover:underline"
+                >
+                  Load more
+                </button>
+              ) : serverCapped ? (
+                <span>API limit reached</span>
+              ) : (
+                <span>End of loaded logs</span>
+              )}
+            </div>
           )}
         </div>
       )}

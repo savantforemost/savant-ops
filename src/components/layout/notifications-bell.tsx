@@ -54,34 +54,45 @@ export function NotificationsBell() {
   const apiEnv = useSessionStore((s) => s.apiEnv);
   const dataVersion = useDataStore((s) => s.version);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const requestKey = `${apiEnv}:${dataVersion}:${refreshNonce}`;
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const loading = settledKey !== requestKey;
   const [data, setData] = useState<OpsNotificationsResponse | null>(null);
   const [seenIds, setSeenIds] = useState<Set<string>>(() => readSeenIds(apiEnv));
+  const [seenEnv, setSeenEnv] = useState(apiEnv);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  if (apiEnv !== seenEnv) {
+    setSeenEnv(apiEnv);
     setSeenIds(readSeenIds(apiEnv));
-  }, [apiEnv]);
+  }
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.notifications.list();
-      setData(res);
-    } catch {
-      // Non-blocking: topbar bell fails silently if session is transitioning
-    } finally {
-      setLoading(false);
-    }
+  const load = useCallback(() => {
+    setRefreshNonce((n) => n + 1);
   }, []);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const res = await api.notifications.list();
+        if (!cancelled) setData(res);
+      } catch {
+        // Non-blocking: topbar bell fails silently if session is transitioning
+      } finally {
+        if (!cancelled) setSettledKey(requestKey);
+      }
+    };
+    void run();
     const timer = window.setInterval(() => {
-      void load();
+      setRefreshNonce((n) => n + 1);
     }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [load, apiEnv, dataVersion]);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [requestKey]);
 
   useEffect(() => {
     if (!open) return;

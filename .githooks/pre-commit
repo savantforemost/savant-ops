@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 1. Catch conflict markers and whitespace errors in staged changes.
+git diff --cached --check
+
+staged_lint=()
+run_typecheck=0
+blocked_env=()
+
+while IFS= read -r -d '' file; do
+  case "$file" in
+    .env.example|*/.env.example)
+      ;;
+    .env|.env.*|*/.env|*/.env.*)
+      blocked_env+=("$file")
+      ;;
+  esac
+
+  case "$file" in
+    *.js|*.jsx|*.mjs|*.cjs|*.ts|*.tsx|*.mts|*.cts)
+      staged_lint+=("$file")
+      ;;
+  esac
+
+  case "$file" in
+    *.ts|*.tsx|*.mts|tsconfig.json|next.config.*)
+      run_typecheck=1
+      ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+# 2. Prevent accidentally force-committing local env files.
+if [ "${#blocked_env[@]}" -gt 0 ]; then
+  printf 'pre-commit: refusing to commit env file(s): %s\n' "${blocked_env[*]}" >&2
+  exit 1
+fi
+
+# 3. Lint staged JS/TS files with zero warnings allowed (checks working-tree copy of staged paths).
+if [ "${#staged_lint[@]}" -gt 0 ]; then
+  pnpm exec eslint --max-warnings=0 "${staged_lint[@]}"
+fi
+
+# 4. Run project-wide Next.js typegen + TypeScript check when TS/config files change or are deleted.
+if [ "$run_typecheck" -eq 0 ] && git diff --cached --name-only --diff-filter=D | grep -qE '\.(ts|tsx|mts)$'; then
+  run_typecheck=1
+fi
+if [ "$run_typecheck" -eq 1 ]; then
+  pnpm run typecheck
+fi

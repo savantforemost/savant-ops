@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
@@ -31,15 +31,20 @@ export function PaymentsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const canRetry = useCan("pricing.manage");
-  const [queueOpen, setQueueOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<AdminTransferEvent["status"] | "ALL">("ALL");
+  const queueParam = searchParams.get("queue");
+  const [lastQueueParam, setLastQueueParam] = useState<string | null>(queueParam);
+  const [queueOpen, setQueueOpen] = useState(queueParam === "transfers");
+  const [statusFilter, setStatusFilter] = useState<AdminTransferEvent["status"] | "ALL">(
+    queueParam === "transfers" ? "FAILED" : "ALL",
+  );
 
-  useEffect(() => {
-    if (searchParams.get("queue") === "transfers") {
+  if (queueParam !== lastQueueParam) {
+    setLastQueueParam(queueParam);
+    if (queueParam === "transfers") {
       setQueueOpen(true);
       setStatusFilter("FAILED");
     }
-  }, [searchParams]);
+  }
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const { data: transferPage, refetch: refetchTransfers } = useApi(
     () =>

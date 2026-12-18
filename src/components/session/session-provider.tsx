@@ -27,7 +27,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const invalidate = useDataStore((s) => s.invalidate);
 
   const [admin, setAdmin] = useState<CurrentAdmin | null>(null);
-  const [checked, setChecked] = useState(false);
+  const checkKey = `${mockRole}:${apiEnv}:${sessionNonce}`;
+  const [checkedKey, setCheckedKey] = useState<string | null>(null);
 
   useEffect(() => {
     void useSessionStore.persist.rehydrate();
@@ -44,13 +45,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     if (!USE_MOCKS && (!hydrated || signedOut || pendingAdmin !== null)) return;
 
-    setChecked(false);
     api.session.getCurrentAdmin().then(
       (profile) => {
         if (!cancelled) {
           setAdmin(profile);
           setSessionError(null);
-          setChecked(true);
+          setCheckedKey(checkKey);
         }
       },
       (err: unknown) => {
@@ -65,17 +65,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ) {
             setSessionError(err.message);
           }
-          setChecked(true);
+          setCheckedKey(checkKey);
         }
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [mockRole, apiEnv, sessionNonce, hydrated, signedOut, pendingAdmin, setSessionError]);
+  }, [checkKey, hydrated, signedOut, pendingAdmin, setSessionError]);
 
   const activeAdmin = !USE_MOCKS && signedOut ? null : !USE_MOCKS && pendingAdmin ? pendingAdmin : admin;
-  const activeChecked = !USE_MOCKS && (signedOut || pendingAdmin !== null) ? true : checked;
+  const activeChecked = !USE_MOCKS && (signedOut || pendingAdmin !== null) ? true : checkedKey === checkKey;
 
   if (!USE_MOCKS) {
     if (!hydrated || !activeChecked) {

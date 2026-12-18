@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useCan } from "@/components/session/session-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/card";
@@ -83,14 +83,16 @@ function CountryPricingForm({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
-  useEffect(() => {
+  const [syncedSettings, setSyncedSettings] = useState(settings);
+  if (settings !== syncedSettings) {
+    setSyncedSettings(settings);
     setStandardPct(String(settings.standardCommissionBps / 100));
     setElitePct(String(settings.proEliteCommissionBps / 100));
     setCertifiedPct(String(settings.certifiedCommissionBps / 100));
     setLateFee(subunitsToMajor(settings.lateCancellationFeeSubunits));
     setStepUpThreshold(subunitsToMajor(settings.stepUpPayoutThresholdSubunits));
     setEnforceLimits(settings.enforceKycSpendingLimits);
-  }, [settings]);
+  }
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();

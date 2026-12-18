@@ -22,7 +22,9 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
 let onUnauthorized: ((message?: string) => void) | null = null;
 
 /** Kept as a no-op export for backwards compatibility; tokens now live exclusively in HttpOnly cookies. */
-export function setAuthTokenGetter(_getter: () => string | null | undefined) {}
+export function setAuthTokenGetter(_getter: () => string | null | undefined) {
+  void _getter;
+}
 
 export function setUnauthorizedHandler(handler: ((message?: string) => void) | null) {
   onUnauthorized = handler;

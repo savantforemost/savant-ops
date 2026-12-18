@@ -3,7 +3,6 @@ import {
   CreditCard,
   FileText,
   Flag,
-  Headphones,
   House,
   LayoutGrid,
   ScrollText,
