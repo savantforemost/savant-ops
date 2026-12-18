@@ -5,7 +5,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-card bg-muted px-3 text-body-sm text-fg outline-none placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand";
+  "w-full rounded-card bg-muted px-3 text-body text-fg outline-none placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand sm:text-body-sm";
 
 export function Field({ label, hint, children, id }: { label: string; hint?: ReactNode; children: ReactNode; id: string }) {
   return (
@@ -83,13 +83,13 @@ export function Select<T extends string>({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           onKeyDown={(e) => e.key === "Escape" && open && (e.stopPropagation(), setOpen(false))}
-          className={cn(control, "flex h-10.5 items-center justify-between text-left", !selected && "text-fg-muted")}
+          className={cn(control, "flex h-10.5 min-w-0 items-center justify-between gap-2 text-left", !selected && "text-fg-muted")}
         >
-          {selected?.label ?? placeholder}
-          <ChevronDown className="size-4 text-fg" aria-hidden />
+          <span className="truncate">{selected?.label ?? placeholder}</span>
+          <ChevronDown className="size-4 shrink-0 text-fg" aria-hidden />
         </button>
         {open && (
-          <ul role="listbox" aria-labelledby={id} className="mt-1.5 flex flex-col gap-1 rounded-popover border border-border bg-white p-1">
+          <ul role="listbox" aria-labelledby={id} className="mt-1.5 flex max-h-60 flex-col gap-1 overflow-y-auto overscroll-contain rounded-popover border border-border bg-white p-1">
             {options.map((opt) => (
               <li key={opt.value}>
                 <button

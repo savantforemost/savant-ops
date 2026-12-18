@@ -96,7 +96,7 @@ export function ServiceCatalogueView() {
         onRowClick={(s) => router.push(`/service-catalogue/${s.id}`)}
         actions={
           canManage ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="neutral" onClick={() => setCategoriesOpen(true)}>
                 <FolderTree className="size-3.75" aria-hidden />
                 Categories
@@ -116,9 +116,9 @@ export function ServiceCatalogueView() {
         title="Service categories"
       >
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-body-sm text-fg-muted">Create or rename marketplace trade categories.</p>
-            <Button variant="primary" size="md" onClick={() => setAddingCategory(true)}>
+            <Button variant="primary" size="md" className="w-full sm:w-auto" onClick={() => setAddingCategory(true)}>
               <Plus className="size-3.75" aria-hidden />
               Add category
             </Button>
@@ -134,14 +134,14 @@ export function ServiceCatalogueView() {
                 return (
                   <div
                     key={cat.id}
-                    className="space-y-3 rounded-card border border-border bg-surface px-4 py-3"
+                    className="space-y-3 rounded-card border border-border bg-surface px-3 py-3 sm:px-4"
                   >
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-ui font-medium text-fg">{cat.name}</p>
                         <p className="truncate text-caption text-fg-muted">{cat.slug}</p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         <Button
                           variant={isExpanded ? "primary" : "neutral"}
                           size="md"
@@ -160,7 +160,7 @@ export function ServiceCatalogueView() {
 
                     {isExpanded && (
                       <div className="space-y-3 border-t border-border pt-3">
-                        <div className="flex items-end gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                           <div className="min-w-0 flex-1">
                             <Select
                               label="Add service to category"
@@ -173,6 +173,7 @@ export function ServiceCatalogueView() {
                           <Button
                             variant="primary"
                             size="md"
+                            className="w-full sm:w-auto"
                             disabled={!selectedServiceToLink || linkingBusy}
                             onClick={() => void handleLinkService()}
                           >
@@ -387,8 +388,8 @@ export function ServiceRecord({ params }: { params: Promise<{ id: string }> }) {
         )}
         footer={(s) =>
           canManage ? (
-            <div className="flex justify-end">
-              <Button variant="primary" size="lg" onClick={() => setEditing(s)}>
+            <div className="flex sm:justify-end">
+              <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={() => setEditing(s)}>
                 Edit service
               </Button>
             </div>

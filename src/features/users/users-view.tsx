@@ -81,16 +81,18 @@ export function UsersView() {
           )
         }
         selectionBar={(selected, clear) => (
-          <div className="sticky bottom-4 z-10 flex h-12.5 items-center gap-5 rounded-control bg-selection-bar px-4 text-body-sm text-white">
-            <span className="font-medium">{selected.size} selected</span>
-            <button type="button" disabled title="Export is not available yet" className="flex items-center gap-2 opacity-50">
-              <Download className="size-4" aria-hidden />
-              Export selection
-            </button>
-            <button type="button" onClick={clear} className="flex items-center gap-2 hover:opacity-80">
-              <X className="size-4" aria-hidden />
-              Clear selection
-            </button>
+          <div className="sticky bottom-3 z-10 flex min-h-12.5 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-control bg-selection-bar px-3.5 py-2.5 text-ui text-white shadow-menu sm:bottom-4 sm:justify-start sm:gap-5 sm:px-4 sm:text-body-sm">
+            <span className="font-medium whitespace-nowrap">{selected.size} selected</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 sm:gap-5">
+              <button type="button" disabled title="Export is not available yet" className="flex items-center gap-1.5 whitespace-nowrap opacity-50 sm:gap-2">
+                <Download className="size-4 shrink-0" aria-hidden />
+                Export selection
+              </button>
+              <button type="button" onClick={clear} className="flex items-center gap-1.5 whitespace-nowrap hover:opacity-80 sm:gap-2">
+                <X className="size-4 shrink-0" aria-hidden />
+                Clear selection
+              </button>
+            </div>
           </div>
         )}
       />

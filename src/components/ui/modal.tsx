@@ -18,8 +18,8 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   label: string;
-  /** "right" docks the dialog to the right edge as a full-height drawer. */
-  placement?: "center" | "right";
+  /** "left" / "right" docks the dialog to the viewport edge as a full-height drawer. */
+  placement?: "center" | "right" | "left";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -49,7 +49,9 @@ export function Modal({
       }}
       className={cn(
         "bg-transparent p-0 text-fg backdrop:bg-overlay",
-        placement === "center" ? "m-auto max-h-[calc(100dvh-2rem)]" : "my-0 mr-0 ml-auto h-dvh max-h-dvh w-[min(var(--spacing-drawer),100vw)] max-w-none",
+        placement === "center" && "m-auto max-h-[calc(100dvh-1.5rem)] max-w-[calc(100vw-1.5rem)] overflow-visible sm:max-h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)]",
+        placement === "right" && "my-0 mr-0 ml-auto h-dvh max-h-dvh w-[min(var(--spacing-drawer),100vw)] max-w-none",
+        placement === "left" && "my-0 mr-auto ml-0 h-dvh max-h-dvh w-[min(17.5rem,85vw)] max-w-none",
       )}
     >
       {open && children}

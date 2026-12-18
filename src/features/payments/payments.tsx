@@ -118,7 +118,7 @@ export function PaymentsView() {
                       ? "danger"
                       : "pending";
                 return (
-                  <div key={ev.id} className="space-y-2 rounded-card border border-border bg-surface p-4">
+                  <div key={ev.id} className="space-y-2 rounded-card border border-border bg-surface p-3 sm:p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-ui font-medium text-fg">{ev.eventType}</span>
                       <Badge label={ev.status} tone={tone} />
@@ -136,11 +136,11 @@ export function PaymentsView() {
                       </p>
                     )}
                     {ev.lastError && (
-                      <p className="rounded-card bg-danger-bg px-2.5 py-2 text-caption text-danger">
+                      <p className="rounded-card bg-danger-bg px-2.5 py-2 [overflow-wrap:anywhere] text-caption text-danger">
                         {ev.lastError}
                       </p>
                     )}
-                    <div className="flex items-center justify-between pt-1 text-caption text-fg-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-caption text-fg-muted">
                       <span>{formatDateTime(ev.createdAt)}</span>
                       {canRetry && ev.status === "FAILED" && (
                         <Button
@@ -198,7 +198,7 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
         </>
       )}
       footer={(t) => (
-        <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
+        <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
           <h2 className="mb-1 text-h4 font-normal text-fg">Double-entry ledger</h2>
           <p className="text-body-sm text-fg-muted">
             Immutable append-only debits and credits recorded for this escrow account.
@@ -206,33 +206,54 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
           {!t.ledgerEntries || t.ledgerEntries.length === 0 ? (
             <p className="mt-4 text-body-sm text-fg-muted">No ledger entries recorded yet.</p>
           ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-ui">
-                <thead>
-                  <tr className="border-b border-border text-caption text-fg-muted">
-                    <th className="py-2 pr-4 font-medium">Entry</th>
-                    <th className="py-2 pr-4 font-medium">Account</th>
-                    <th className="py-2 pr-4 font-medium">Amount</th>
-                    <th className="py-2 font-medium">Recorded</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.ledgerEntries.map((entry) => (
-                    <tr key={entry.id} className="border-b border-border last:border-0">
-                      <td className="py-2.5 pr-4">
-                        <Badge
-                          label={entry.entryType}
-                          tone={entry.entryType === "CREDIT" ? "success" : "info"}
-                        />
-                      </td>
-                      <td className="py-2.5 pr-4 font-medium text-fg">{entry.accountType}</td>
-                      <td className="py-2.5 pr-4 font-numeric text-fg">{formatMoney(entry.amount, entry.currency)}</td>
-                      <td className="py-2.5 text-fg-muted">{formatDateTime(entry.createdAt)}</td>
+            <>
+              <div className="mt-3 divide-y divide-border sm:hidden">
+                {t.ledgerEntries.map((entry) => (
+                  <div key={entry.id} className="flex flex-col gap-1.5 py-3 first:pt-1 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge
+                        label={entry.entryType}
+                        tone={entry.entryType === "CREDIT" ? "success" : "info"}
+                      />
+                      <span className="font-numeric text-body-sm font-medium text-fg">
+                        {formatMoney(entry.amount, entry.currency)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-caption">
+                      <span className="font-medium text-fg">{entry.accountType}</span>
+                      <span className="text-fg-muted">{formatDateTime(entry.createdAt)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 hidden overflow-x-auto sm:block">
+                <table className="w-full min-w-125 text-left text-ui">
+                  <thead>
+                    <tr className="border-b border-border text-caption text-fg-muted">
+                      <th className="py-2 pr-4 font-medium whitespace-nowrap">Entry</th>
+                      <th className="py-2 pr-4 font-medium whitespace-nowrap">Account</th>
+                      <th className="py-2 pr-4 font-medium whitespace-nowrap">Amount</th>
+                      <th className="py-2 font-medium whitespace-nowrap">Recorded</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {t.ledgerEntries.map((entry) => (
+                      <tr key={entry.id} className="border-b border-border last:border-0">
+                        <td className="py-2.5 pr-4 whitespace-nowrap">
+                          <Badge
+                            label={entry.entryType}
+                            tone={entry.entryType === "CREDIT" ? "success" : "info"}
+                          />
+                        </td>
+                        <td className="py-2.5 pr-4 font-medium text-fg">{entry.accountType}</td>
+                        <td className="py-2.5 pr-4 font-numeric whitespace-nowrap text-fg">{formatMoney(entry.amount, entry.currency)}</td>
+                        <td className="py-2.5 whitespace-nowrap text-fg-muted">{formatDateTime(entry.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
       )}

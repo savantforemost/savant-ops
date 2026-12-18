@@ -141,7 +141,7 @@ export function NotificationsBell() {
         aria-label={unseenCount > 0 ? `Notifications (${unseenCount} unread)` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="relative flex size-7.5 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg"
+        className="relative flex size-9 shrink-0 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg sm:size-7.5"
       >
         <Bell className="size-4.5" strokeWidth={1.75} aria-hidden />
         {unseenCount > 0 && (
@@ -160,10 +160,10 @@ export function NotificationsBell() {
         <div
           role="dialog"
           aria-label="Actionable notifications"
-          className="absolute top-full right-0 z-40 mt-2 w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-card border border-border bg-surface shadow-lg"
+          className="fixed inset-x-3 top-[calc(var(--spacing-topbar)+0.25rem)] z-40 overflow-hidden rounded-card border border-border bg-surface shadow-lg sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96 sm:max-w-[calc(100vw-2rem)]"
         >
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <div>
+          <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-3 sm:px-4">
+            <div className="min-w-0">
               <p className="text-ui font-semibold text-fg">Action queue</p>
               <p className="text-caption text-fg-muted">
                 {total === 0
@@ -171,7 +171,7 @@ export function NotificationsBell() {
                   : `${total} ${total === 1 ? "item needs" : "items need"} attention${unseenCount > 0 ? ` · ${unseenCount} unread` : " · all read"}`}
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               {unseenCount > 0 && (
                 <button
                   type="button"
@@ -195,7 +195,7 @@ export function NotificationsBell() {
             </div>
           </div>
 
-          <div className="max-h-96 overflow-y-auto divide-y divide-border">
+          <div className="max-h-[min(24rem,calc(100dvh-var(--spacing-topbar)-7rem))] overflow-y-auto overscroll-contain divide-y divide-border sm:max-h-96">
             {items.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
                 <CheckCircle2 className="size-6 text-fg-muted" strokeWidth={1.5} aria-hidden />

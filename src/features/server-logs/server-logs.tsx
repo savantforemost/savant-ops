@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, Search } from "lucide-react";
+import { PAGE_SIZE } from "@/components/list/list-screen";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { ErrorState } from "@/components/ui/error-state";
 import { KeyValueCard } from "@/components/ui/key-value-card";
+import { Pagination } from "@/components/ui/pagination";
 import { api } from "@/lib/api";
 import type { ServerLogEntry, ServerLogLevel, ServerLogSource } from "@/lib/api/services/server-logs";
 import { cn } from "@/lib/cn";
@@ -43,6 +45,17 @@ export function ServerLogsView() {
   const [lastFetchMs, setLastFetchMs] = useState<number | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [selected, setSelected] = useState<ServerLogEntry | null>(null);
+  const [page, setPage] = useState(1);
+  const [lastEnv, setLastEnv] = useState(apiEnv);
+
+  if (apiEnv !== lastEnv) {
+    setLastEnv(apiEnv);
+    setPage(1);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,6 +71,7 @@ export function ServerLogsView() {
       });
       setItems(res.items);
       setTotalBuffered(res.totalBuffered);
+      setPage((prev) => Math.min(prev, Math.max(1, Math.ceil(res.items.length / PAGE_SIZE))));
       setLastFetchMs(Math.round(performance.now() - started));
       setLastUpdated(new Date().toLocaleTimeString());
     } catch (err) {
@@ -80,24 +94,24 @@ export function ServerLogsView() {
   }, [pollMs, load]);
 
   return (
-    <div className="mx-auto max-w-310 space-y-6 px-7 py-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-h2 font-medium text-fg">Server logs</h1>
-          <p className="mt-1 text-body-sm text-fg-muted">
+    <div className="mx-auto w-full max-w-310 space-y-4 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-6 lg:px-7">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-h3 font-medium text-fg sm:text-h2">Server logs</h1>
+          <p className="mt-1 break-words text-body-sm text-fg-muted">
             Live HTTP requests, warnings, and errors (Super Admin only · {items.length} of {totalBuffered} buffered
             {lastUpdated ? ` · Updated ${lastUpdated}` : ""}
             {lastFetchMs !== null ? ` (${lastFetchMs}ms)` : ""}).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label="Auto-refresh interval"
-            className="flex items-center gap-1 rounded-control bg-muted p-1"
+            className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto rounded-control bg-muted p-1 sm:gap-1"
           >
-            <span className="flex items-center gap-1.5 px-2 text-caption text-fg-muted">
+            <span className="flex shrink-0 items-center gap-1.5 px-1.5 text-caption whitespace-nowrap text-fg-muted sm:px-2">
               <span
                 className={cn(
                   "size-1.75 rounded-pill",
@@ -113,7 +127,7 @@ export function ServerLogsView() {
                 type="button"
                 onClick={() => setPollMs(opt.value)}
                 className={cn(
-                  "rounded-card px-2 py-1 text-caption font-medium transition-colors",
+                  "shrink-0 rounded-card px-2 py-1 text-caption font-medium whitespace-nowrap transition-colors",
                   pollMs === opt.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg",
                 )}
               >
@@ -129,15 +143,18 @@ export function ServerLogsView() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-control bg-muted p-1">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-control bg-muted p-1">
             {(["all", "error", "warn", "info"] as const).map((lv) => (
               <button
                 key={lv}
                 type="button"
-                onClick={() => setLevel(lv)}
+                onClick={() => {
+                  setLevel(lv);
+                  setPage(1);
+                }}
                 className={cn(
-                  "rounded-card px-2.5 py-1 text-caption font-medium capitalize transition-colors",
+                  "shrink-0 rounded-card px-2.5 py-1 text-caption font-medium capitalize whitespace-nowrap transition-colors",
                   level === lv ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg",
                 )}
               >
@@ -146,14 +163,17 @@ export function ServerLogsView() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1 rounded-control bg-muted p-1">
+          <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-control bg-muted p-1">
             {(["all", "http", "app"] as const).map((src) => (
               <button
                 key={src}
                 type="button"
-                onClick={() => setSource(src)}
+                onClick={() => {
+                  setSource(src);
+                  setPage(1);
+                }}
                 className={cn(
-                  "rounded-card px-2.5 py-1 text-caption font-medium uppercase transition-colors",
+                  "shrink-0 rounded-card px-2.5 py-1 text-caption font-medium uppercase whitespace-nowrap transition-colors",
                   source === src ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg",
                 )}
               >
@@ -168,9 +188,12 @@ export function ServerLogsView() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Filter by path, status, requestId…"
-            className="h-control w-full rounded-control border border-border bg-surface pr-3 pl-9 text-ui text-fg outline-none focus:border-brand"
+            className="h-control w-full rounded-control border border-border bg-surface pr-3 pl-9 text-body text-fg outline-none focus:border-brand sm:text-ui"
           />
         </div>
       </div>
@@ -181,7 +204,10 @@ export function ServerLogsView() {
             Requests by user: {userIdFilter.slice(0, 8)}…
             <button
               type="button"
-              onClick={() => setUserIdFilter("")}
+              onClick={() => {
+                setUserIdFilter("");
+                setPage(1);
+              }}
               className="hover:underline"
               aria-label="Clear user filter"
             >
@@ -194,19 +220,20 @@ export function ServerLogsView() {
       {error ? (
         <ErrorState error={error} onRetry={() => void load()} />
       ) : (
-      <div className="overflow-hidden rounded-card border border-border bg-surface">
-        {items.length === 0 ? (
-          <div className="px-6 py-12 text-center text-body-sm text-fg-muted">
-            {loading ? "Loading server logs…" : "No server logs match this filter."}
-          </div>
-        ) : (
-          <div className="divide-y divide-border font-mono text-caption">
-            {items.map((row) => (
+        <div>
+          <div className="overflow-hidden rounded-card border border-border bg-surface">
+            {items.length === 0 ? (
+              <div className="px-6 py-12 text-center text-body-sm text-fg-muted">
+                {loading ? "Loading server logs…" : "No server logs match this filter."}
+              </div>
+            ) : (
+              <div className="divide-y divide-border font-mono text-caption">
+                {pageItems.map((row) => (
               <button
                 key={row.id}
                 type="button"
                 onClick={() => setSelected(row)}
-                className="flex w-full flex-wrap items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-muted/50"
+                className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 sm:px-4 md:flex-nowrap md:gap-2.5"
               >
                 <span className="shrink-0 text-fg-muted">{formatDateTime(row.timestamp)}</span>
                 <span className={cn("shrink-0 font-semibold uppercase", LEVEL_TEXT_CLASS[row.level])}>
@@ -232,9 +259,11 @@ export function ServerLogsView() {
                 {typeof row.durationMs === "number" && (
                   <span className="text-fg-muted">{row.durationMs}ms</span>
                 )}
-                <span className="min-w-0 flex-1 truncate text-fg">{row.message}</span>
+                <span className="order-last min-w-0 basis-full line-clamp-2 [overflow-wrap:anywhere] text-fg md:order-none md:basis-auto md:flex-1 md:line-clamp-none md:truncate">
+                  {row.message}
+                </span>
                 {row.userId && (
-                  <span className="shrink-0 font-semibold text-brand">
+                  <span className="max-w-full shrink-0 truncate font-semibold text-brand">
                     {row.userName || `user:${row.userId.slice(0, 8)}`}
                   </span>
                 )}
@@ -244,15 +273,19 @@ export function ServerLogsView() {
                   </span>
                 )}
                 {row.requestId && (
-                  <span className="shrink-0 text-[11px] text-fg-muted" title={row.requestId}>
+                  <span className="hidden shrink-0 text-[11px] text-fg-muted sm:inline" title={row.requestId}>
                     req:{row.requestId.slice(0, 8)}
                   </span>
                 )}
               </button>
             ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+          {lastUpdated !== null && (
+            <Pagination page={currentPage} pageSize={PAGE_SIZE} total={items.length} onPageChange={setPage} />
+          )}
+        </div>
       )}
 
       <Drawer
@@ -306,13 +339,13 @@ export function ServerLogsView() {
               ]}
             />
 
-            <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
+            <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
               <h2 className="mb-2 text-h4 font-normal text-fg">Message</h2>
               <p className="break-all font-mono text-caption text-fg">{selected.message}</p>
             </section>
 
             {selected.stack && (
-              <section className="flex min-w-0 flex-col rounded-card bg-danger-bg px-5 pt-5 pb-5">
+              <section className="flex min-w-0 flex-col rounded-card bg-danger-bg p-4 sm:p-5">
                 <h2 className="mb-2 text-h4 font-normal text-danger">Stack trace</h2>
                 <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-danger">
                   {selected.stack}

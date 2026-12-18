@@ -38,7 +38,7 @@ export function SettingsView() {
   return (
     <PageContent>
       <PageHeader title="Settings" description="Manage workspace preferences and administrative access." />
-      <div className="-mt-2.5 border-b border-border pb-6.5">
+      <div className="-mt-1 border-b border-border sm:-mt-2.5 sm:pb-6.5">
         <Tabs label="Settings sections" value={activeTab} onChange={setTab} options={options} />
       </div>
       {activeTab === "general" && <General />}
@@ -64,14 +64,17 @@ function General() {
   ];
 
   return (
-    <dl className="-mt-5">
+    <dl className="-mt-2 sm:-mt-5">
       {rows.map(([title, description, value]) => (
-        <div key={title} className="flex min-h-26 items-center justify-between gap-6 border-b border-border">
-          <dt>
+        <div
+          key={title}
+          className="flex flex-col gap-1.5 border-b border-border py-4 sm:min-h-26 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:py-5"
+        >
+          <dt className="min-w-0">
             <p className="text-title font-medium text-fg">{title}</p>
-            <p className="mt-1.5 text-body-sm text-fg-muted">{description}</p>
+            <p className="mt-1 text-body-sm text-fg-muted sm:mt-1.5">{description}</p>
           </dt>
-          <dd className="text-body-sm text-fg-muted">{value}</dd>
+          <dd className="shrink-0 text-body-sm font-medium text-fg sm:text-right sm:font-normal sm:text-fg-muted">{value}</dd>
         </div>
       ))}
     </dl>
@@ -91,11 +94,11 @@ function Team() {
       header: "Member",
       width: "w-60",
       cell: (a) => (
-        <span className="flex items-center gap-2.5">
-          <span className="flex size-6.5 items-center justify-center rounded-pill bg-avatar text-overline font-medium text-brand" aria-hidden>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-6.5 shrink-0 items-center justify-center rounded-pill bg-avatar text-overline font-medium text-brand" aria-hidden>
             {a.name.charAt(0)}
           </span>
-          {a.name}
+          <span className="truncate">{a.name}</span>
         </span>
       ),
     },
@@ -142,7 +145,7 @@ function Team() {
 
   return (
     <>
-      <div className="-mt-1 flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:-mt-1">
         <h2 className="text-h4 font-normal text-fg">Administrators</h2>
         {canManage && (
           <Button variant="primary" onClick={() => setInviting(true)}>
@@ -184,11 +187,11 @@ function AdminDrawer({
     <Drawer open={!!admin} onClose={onClose} title="Administrator details">
       {admin && (
         <div className="flex flex-col gap-6">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Avatar name={admin.name} size="lg" />
-            <div>
-              <p className="text-h3 font-normal text-fg">{admin.name}</p>
-              <p className="mt-1 text-ui text-fg-muted">{admin.email}</p>
+            <div className="min-w-0 flex-1">
+              <p className="[overflow-wrap:anywhere] text-h4 font-normal text-fg sm:text-h3">{admin.name}</p>
+              <p className="mt-1 [overflow-wrap:anywhere] text-ui text-fg-muted">{admin.email}</p>
             </div>
           </div>
           <DrawerRows
@@ -200,11 +203,11 @@ function AdminDrawer({
             ]}
           />
           {canManage && !isSelf && admin.role !== "super_admin" && (
-            <div className="flex flex-col items-start gap-5">
-              <Button size="lg" onClick={() => setDialog("role")}>
+            <div className="flex flex-col gap-2.5 sm:items-start sm:gap-5">
+              <Button size="lg" className="w-full sm:w-auto" onClick={() => setDialog("role")}>
                 Change role
               </Button>
-              <Button size="lg" variant="danger" onClick={() => setDialog("remove")}>
+              <Button size="lg" variant="danger" className="w-full sm:w-auto" onClick={() => setDialog("remove")}>
                 Remove administrator
               </Button>
             </div>
@@ -227,15 +230,15 @@ function RolesMatrix() {
     <section className="mt-6 flex flex-col gap-2">
       <h2 className="text-h4 font-normal text-fg">Roles &amp; permissions</h2>
       <p className="text-ui text-fg-muted">Access is granted by role and enforced for each administrative operation.</p>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-175 border-collapse text-left text-ui">
+      <div className="mt-2 overflow-x-auto overscroll-x-contain">
+        <table className="w-full min-w-185 border-collapse text-left text-ui">
           <thead>
             <tr className="h-10 bg-panel">
-              <th scope="col" className="px-2.5 font-medium text-fg">
+              <th scope="col" className="sticky left-0 z-10 min-w-44 border-r border-border bg-panel px-2.5 font-medium text-fg lg:border-r-0">
                 Permission
               </th>
               {roles.map((r) => (
-                <th key={r} scope="col" className="w-40 px-2.5 font-medium text-fg">
+                <th key={r} scope="col" className="w-40 px-2.5 font-medium whitespace-nowrap text-fg">
                   {r === "super_admin" ? "Super Admin" : roleTitle[r]}
                 </th>
               ))}
@@ -243,12 +246,12 @@ function RolesMatrix() {
           </thead>
           <tbody>
             {permissionRows.map((row) => (
-              <tr key={row.permission} className="h-12">
-                <th scope="row" className="px-2.5 font-normal text-fg">
+              <tr key={row.permission} className="h-12 border-b border-border/60 last:border-b-0">
+                <th scope="row" className="sticky left-0 border-r border-border bg-canvas px-2.5 font-normal text-fg lg:border-r-0">
                   {row.label}
                 </th>
                 {roles.map((r) => (
-                  <td key={r} className="px-2.5">
+                  <td key={r} className="px-2.5 whitespace-nowrap">
                     {cell[row.access[r]]}
                   </td>
                 ))}
@@ -275,7 +278,7 @@ function Sessions() {
   ];
   return (
     <>
-      <div className="-mt-2 flex flex-col gap-4">
+      <div className="flex flex-col gap-2 sm:-mt-2 sm:gap-4">
         <h2 className="text-h4 font-normal text-fg">Active sessions</h2>
         <p className="text-body-sm text-fg-muted">Review signed-in devices. End an unrecognised session when the feature is available.</p>
       </div>

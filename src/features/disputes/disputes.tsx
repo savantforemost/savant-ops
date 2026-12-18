@@ -99,8 +99,8 @@ export function DisputeRecord({ params }: { params: Promise<{ id: string }> }) {
         )}
         footer={(d) =>
           canResolve && d.status !== "resolved" ? (
-            <div className="flex justify-end">
-              <Button variant="primary" size="lg" onClick={() => setResolving(d)}>
+            <div className="flex sm:justify-end">
+              <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={() => setResolving(d)}>
                 Resolve dispute
               </Button>
             </div>

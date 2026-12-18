@@ -160,8 +160,8 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
 
       {(user.verifications?.length || user.sessions?.length) ? (
         <CardGrid>
-          <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
-            <div className="mb-1 flex items-center justify-between gap-2">
+          <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-h4 font-normal text-fg">KYC verification history</h2>
               {(user.verifications?.length ?? 0) > 5 && (
                 <button
@@ -170,7 +170,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                     setDrawerPage(1);
                     setListDrawer("kyc");
                   }}
-                  className="text-caption font-medium text-brand hover:underline"
+                  className="shrink-0 text-caption font-medium text-brand hover:underline"
                 >
                   See all ({user.verifications!.length})
                 </button>
@@ -206,8 +206,8 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
             )}
           </section>
 
-          <section className="flex min-w-0 flex-col rounded-card bg-muted px-5 pt-5 pb-5">
-            <div className="mb-1 flex items-center justify-between gap-2">
+          <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-h4 font-normal text-fg">Device sessions</h2>
               {(user.sessions?.length ?? 0) > 5 && (
                 <button
@@ -216,7 +216,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                     setDrawerPage(1);
                     setListDrawer("sessions");
                   }}
-                  className="text-caption font-medium text-brand hover:underline"
+                  className="shrink-0 text-caption font-medium text-brand hover:underline"
                 >
                   See all ({user.sessions!.length})
                 </button>
@@ -263,7 +263,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
       >
         {listDrawer === "kyc" && user.verifications && (
           <div className="space-y-3">
-            <div className="rounded-card bg-muted px-5 py-2">
+            <div className="rounded-card bg-muted px-3.5 py-2 sm:px-5">
               {user.verifications
                 .slice((drawerPage - 1) * 10, drawerPage * 10)
                 .map((v) => {
@@ -300,7 +300,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
         )}
         {listDrawer === "sessions" && user.sessions && (
           <div className="space-y-3">
-            <div className="rounded-card bg-muted px-5 py-2">
+            <div className="rounded-card bg-muted px-3.5 py-2 sm:px-5">
               {user.sessions
                 .slice((drawerPage - 1) * 10, drawerPage * 10)
                 .map((s) => (
@@ -374,7 +374,7 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
                           : v.selected.filter((x) => x !== r);
                         set({ selected: next });
                       }}
-                      className="mt-0.5 size-4 accent-brand"
+                      className="mt-0.5 size-4 shrink-0 accent-brand"
                     />
                     <span className="min-w-0">
                       <span className="block text-ui font-medium text-fg">{roleTitle[r]}</span>

@@ -48,7 +48,7 @@ function OverviewContent({ data }: { data: Overview }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-1.5 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-1.5 xl:grid-cols-4">
         {[metrics.registeredUsers, metrics.verifiedProfessionals, metrics.openRequests, metrics.awaitingPayment].map((m) => (
           <MetricCard key={m.label} metric={m} />
         ))}
@@ -63,14 +63,14 @@ function OverviewContent({ data }: { data: Overview }) {
         </Panel>
 
         <Panel title="Open requests by booking type" description={`${openTotal} open requests · snapshot`}>
-          <div className="flex items-center gap-7.5 py-2 pl-3">
+          <div className="flex flex-col items-center gap-5 py-2 sm:flex-row sm:gap-7.5 sm:pl-3 lg:flex-col lg:gap-5 lg:pl-0 xl:flex-row xl:gap-7.5 xl:pl-3">
             <DonutChart slices={data.openRequestsByType} colors={colors} centerLabel="open" />
-            <ul className="flex w-full max-w-75 flex-col gap-4.5">
+            <ul className="flex w-full max-w-75 flex-col gap-3 sm:gap-4.5">
               {data.openRequestsByType.map((slice) => (
-                <li key={slice.key} className="flex h-8.5 items-center gap-2.25">
-                  <span className={`h-5 w-1 ${colors[slice.key]?.fill}`} aria-hidden />
-                  <span className="flex-1 text-ui text-fg">{slice.label}</span>
-                  <span className="text-ui font-medium text-fg">
+                <li key={slice.key} className="flex min-h-8.5 items-center gap-2.25">
+                  <span className={`h-5 w-1 shrink-0 ${colors[slice.key]?.fill}`} aria-hidden />
+                  <span className="min-w-0 flex-1 text-ui text-fg">{slice.label}</span>
+                  <span className="shrink-0 text-ui font-medium whitespace-nowrap text-fg">
                     {slice.value} · {openTotal ? Math.round((slice.value / openTotal) * 100) : 0}%
                   </span>
                 </li>
@@ -83,10 +83,10 @@ function OverviewContent({ data }: { data: Overview }) {
           <ul className="flex flex-col">
             {data.needsAttention.map((item) => (
               <li key={item.key}>
-                <Link href={item.href} className="flex h-11.25 items-center gap-3 rounded-card px-1 hover:bg-muted">
-                  <span className="flex-1 text-body-sm text-fg">{item.label}</span>
-                  <span className="text-stat font-medium text-brand">{item.count}</span>
-                  <ChevronRight className="size-4 text-fg-muted" aria-hidden />
+                <Link href={item.href} className="flex min-h-11.25 items-center gap-3 rounded-card px-1 py-1.5 hover:bg-muted">
+                  <span className="min-w-0 flex-1 text-body-sm text-fg">{item.label}</span>
+                  <span className="shrink-0 text-stat font-medium text-brand">{item.count}</span>
+                  <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
                 </Link>
               </li>
             ))}
@@ -112,10 +112,10 @@ function OverviewContent({ data }: { data: Overview }) {
                   <li key={flag.id}>
                     <Link
                       href={flag.actionHref}
-                      className="flex items-center justify-between gap-3 rounded-card px-2 py-2.5 hover:bg-muted"
+                      className="flex items-start justify-between gap-3 rounded-card px-2 py-2.5 hover:bg-muted sm:items-center"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span
                             className={`shrink-0 text-caption font-semibold uppercase ${
                               flag.severity === "critical"
@@ -127,13 +127,13 @@ function OverviewContent({ data }: { data: Overview }) {
                           >
                             {flag.severity}
                           </span>
-                          <span className="truncate text-ui font-medium text-fg">{flag.title}</span>
+                          <span className="min-w-0 line-clamp-2 text-ui font-medium text-fg sm:truncate">{flag.title}</span>
                         </div>
-                        <p className="mt-0.5 truncate text-caption text-fg-muted">
+                        <p className="mt-0.5 line-clamp-2 text-caption text-fg-muted sm:truncate">
                           {flag.detail} · {formatDateTime(flag.detectedAt)}
                         </p>
                       </div>
-                      <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
+                      <ChevronRight className="mt-0.5 size-4 shrink-0 text-fg-muted sm:mt-0" aria-hidden />
                     </Link>
                   </li>
                 ))}
@@ -164,7 +164,7 @@ function OverviewContent({ data }: { data: Overview }) {
       >
         {riskData && (
           <div className="space-y-3">
-            <div className="rounded-card bg-muted px-4 py-2">
+            <div className="rounded-card bg-muted px-3 py-2 sm:px-4">
               {riskData.items
                 .slice((riskPage - 1) * 10, riskPage * 10)
                 .map((flag) => (
@@ -172,10 +172,10 @@ function OverviewContent({ data }: { data: Overview }) {
                     key={flag.id}
                     href={flag.actionHref}
                     onClick={() => setRiskDrawerOpen(false)}
-                    className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-0 hover:opacity-80"
+                    className="flex items-start justify-between gap-3 border-b border-border py-2.5 last:border-0 hover:opacity-80 sm:items-center"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span
                           className={`shrink-0 text-caption font-semibold uppercase ${
                             flag.severity === "critical"
@@ -187,13 +187,13 @@ function OverviewContent({ data }: { data: Overview }) {
                         >
                           {flag.severity}
                         </span>
-                        <span className="truncate text-ui font-medium text-fg">{flag.title}</span>
+                        <span className="min-w-0 line-clamp-2 text-ui font-medium text-fg sm:truncate">{flag.title}</span>
                       </div>
-                      <p className="mt-0.5 truncate text-caption text-fg-muted">
+                      <p className="mt-0.5 line-clamp-2 text-caption text-fg-muted sm:truncate">
                         {flag.detail} · {formatDateTime(flag.detectedAt)}
                       </p>
                     </div>
-                    <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
+                    <ChevronRight className="mt-0.5 size-4 shrink-0 text-fg-muted sm:mt-0" aria-hidden />
                   </Link>
                 ))}
             </div>
@@ -208,7 +208,9 @@ function OverviewContent({ data }: { data: Overview }) {
       </Drawer>
 
       <div>
-        <ButtonLink href="/overview/recent-requests">View recent requests</ButtonLink>
+        <ButtonLink href="/overview/recent-requests" className="w-full sm:w-auto">
+          View recent requests
+        </ButtonLink>
       </div>
     </>
   );
@@ -216,10 +218,10 @@ function OverviewContent({ data }: { data: Overview }) {
 
 function MetricCard({ metric }: { metric: Metric }) {
   return (
-    <div className="flex h-26 flex-col gap-1.25 rounded-card bg-muted px-4 py-3">
-      <span className="text-ui font-medium text-fg-muted">{metric.label}</span>
-      <span className="text-metric font-medium text-fg">{formatNumber(metric.value)}</span>
-      <span className="text-caption text-fg-muted">{metric.caption}</span>
+    <div className="flex min-h-24 flex-col justify-between gap-1 rounded-card bg-muted px-3 py-2.5 sm:min-h-26 sm:gap-1.25 sm:px-4 sm:py-3">
+      <span className="text-caption font-medium text-fg-muted sm:text-ui">{metric.label}</span>
+      <span className="font-numeric text-h3 font-medium text-fg sm:text-metric">{formatNumber(metric.value)}</span>
+      <span className="text-caption leading-snug text-fg-muted">{metric.caption}</span>
     </div>
   );
 }
@@ -227,9 +229,9 @@ function MetricCard({ metric }: { metric: Metric }) {
 function OverviewSkeleton() {
   return (
     <>
-      <div className="grid grid-cols-2 gap-1.5 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-1.5 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-26" />
+          <Skeleton key={i} className="h-24 sm:h-26" />
         ))}
       </div>
       <div className="grid gap-1.5 lg:grid-cols-2">

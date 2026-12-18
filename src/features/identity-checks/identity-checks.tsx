@@ -103,13 +103,13 @@ export function IdentityCheckRecord({ params }: { params: Promise<{ id: string }
         footer={(c) => (
           <div className="space-y-4">
             {canReview && (
-              <div className="flex justify-end">
+              <div className="flex sm:justify-end">
                 {c.result === "verified" ? (
-                  <Button variant="danger" size="lg" onClick={() => setReviewing(c)}>
+                  <Button variant="danger" size="lg" className="w-full sm:w-auto" onClick={() => setReviewing(c)}>
                     Revoke KYC / Force redo
                   </Button>
                 ) : (
-                  <Button variant="primary" size="lg" onClick={() => setReviewing(c)}>
+                  <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={() => setReviewing(c)}>
                     Review KYC decision
                   </Button>
                 )}

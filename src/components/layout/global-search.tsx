@@ -22,11 +22,22 @@ const groups: Record<SearchResultType, { label: string; href: (id: string) => st
 const hrefOf = (r: SearchResult) => groups[r.type].href(encodeURIComponent(r.id));
 
 /** Topbar search across every record type (GET /admin/search), as a combobox. */
-export function GlobalSearch({ placeholder }: { placeholder: string }) {
+export function GlobalSearch({
+  placeholder,
+  autoFocus = false,
+  className,
+  onDismiss,
+}: {
+  placeholder: string;
+  autoFocus?: boolean;
+  className?: string;
+  onDismiss?: () => void;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const listId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -51,8 +62,13 @@ export function GlobalSearch({ placeholder }: { placeholder: string }) {
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [show]);
 
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
+
   const go = (r: SearchResult) => {
     setOpen(false);
+    onDismiss?.();
     router.push(hrefOf(r));
   };
 
@@ -66,16 +82,18 @@ export function GlobalSearch({ placeholder }: { placeholder: string }) {
       go(results[active]);
     } else if (e.key === "Escape") {
       if (show) setOpen(false);
-      else setQuery("");
+      else if (query) setQuery("");
+      else onDismiss?.();
     }
   };
 
   return (
-    <div ref={ref} className="relative w-full max-w-82.5">
+    <div ref={ref} className={cn("relative w-full min-w-0", className ?? "max-w-82.5")}>
       <label className="flex h-control items-center gap-2 text-fg-muted">
         <Search className="size-4 shrink-0 text-brand" strokeWidth={2} aria-hidden />
         <span className="sr-only">Search</span>
         <input
+          ref={inputRef}
           type="search"
           role="combobox"
           aria-expanded={show}
@@ -91,12 +109,12 @@ export function GlobalSearch({ placeholder }: { placeholder: string }) {
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          className="w-full bg-transparent text-body-sm text-fg outline-none placeholder:text-fg-muted"
+          className="min-w-0 w-full bg-transparent text-body text-fg outline-none placeholder:text-fg-muted sm:text-body-sm"
         />
       </label>
 
       {show && (
-        <div className="absolute top-full right-0 left-0 z-30 mt-1 max-h-[min(70vh,28rem)] overflow-y-auto rounded-popover bg-white p-1.5 shadow-menu">
+        <div className="fixed inset-x-3 top-[calc(var(--spacing-topbar)+0.25rem)] z-30 max-h-[min(70dvh,28rem)] overflow-y-auto overscroll-contain rounded-popover bg-white p-1.5 shadow-menu sm:inset-x-5 md:absolute md:inset-x-auto md:top-full md:right-0 md:left-0 md:mt-1">
           <ul id={listId} role="listbox" aria-label="Search results">
             {results.map((r, i) => {
               const firstOfGroup = i === 0 || results[i - 1].type !== r.type;
@@ -115,8 +133,8 @@ export function GlobalSearch({ placeholder }: { placeholder: string }) {
                     onClick={() => go(r)}
                     className={cn("flex cursor-pointer flex-col rounded-card px-2 py-1.5", i === active && "bg-nav-active")}
                   >
-                    <span className="text-body-sm text-fg">{r.title}</span>
-                    <span className="text-caption text-fg-muted">{r.subtitle}</span>
+                    <span className="truncate text-body-sm text-fg">{r.title}</span>
+                    <span className="truncate text-caption text-fg-muted">{r.subtitle}</span>
                   </div>
                 </li>
               );

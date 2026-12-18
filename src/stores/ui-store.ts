@@ -6,6 +6,9 @@ import { persist } from "zustand/middleware";
 interface UiState {
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
+  /** Mobile navigation drawer (< lg). Not persisted. */
+  mobileNavOpen: boolean;
+  setMobileNavOpen: (open: boolean) => void;
   /** Last breadcrumb on record pages, e.g. "Musa Abdullahi". Not persisted. */
   detailCrumb: string | null;
   setDetailCrumb: (label: string | null) => void;
@@ -16,6 +19,8 @@ export const useUiStore = create<UiState>()(
     (set) => ({
       sidebarCollapsed: false,
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      mobileNavOpen: false,
+      setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
       detailCrumb: null,
       setDetailCrumb: (detailCrumb) => set({ detailCrumb }),
     }),

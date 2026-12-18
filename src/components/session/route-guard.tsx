@@ -42,8 +42,8 @@ function Guard({ children }: { children: ReactNode }) {
 function PageSkeleton() {
   return (
     <PageContent>
-      <Skeleton className="h-13 w-72" />
-      <Skeleton className="h-5 w-96" />
+      <Skeleton className="h-10 w-full max-w-72 sm:h-13" />
+      <Skeleton className="h-5 w-full max-w-96" />
       <Skeleton className="mt-4 h-64 w-full" />
     </PageContent>
   );

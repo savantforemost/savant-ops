@@ -30,11 +30,11 @@ function UserDrawerBody({ userId, onClose }: { userId: string; onClose: () => vo
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <Avatar name={user.name} src={user.avatarUrl} size="lg" />
-        <div>
-          <p className="text-h3 font-normal text-fg">{user.name}</p>
-          <p className="mt-1 text-ui text-fg-muted">{user.email}</p>
+        <div className="min-w-0 flex-1">
+          <p className="[overflow-wrap:anywhere] text-h4 font-normal text-fg sm:text-h3">{user.name}</p>
+          <p className="mt-1 [overflow-wrap:anywhere] text-ui text-fg-muted">{user.email}</p>
         </div>
       </div>
       <DrawerRows
@@ -45,13 +45,13 @@ function UserDrawerBody({ userId, onClose }: { userId: string; onClose: () => vo
           ["Account status", accountStatusLabel[user.accountStatus]],
         ]}
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {canDelete && (
-          <Button variant="danger" size="lg" onClick={() => setDeleting(true)}>
+          <Button variant="danger" size="lg" className="w-full sm:w-auto" onClick={() => setDeleting(true)}>
             Delete user
           </Button>
         )}
-        <ButtonLink href={`/users/${user.id}`} size="lg" onClick={onClose}>
+        <ButtonLink href={`/users/${user.id}`} size="lg" className="w-full sm:w-auto" onClick={onClose}>
           Open full record
         </ButtonLink>
       </div>

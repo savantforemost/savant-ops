@@ -59,7 +59,7 @@ function AuditEventBody({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="text-h3 font-normal text-fg">{event.event}</p>
+        <p className="[overflow-wrap:anywhere] text-h4 font-normal text-fg sm:text-h3">{event.event}</p>
         <p className="mt-3 text-ui text-fg-muted">{formatDateTimeLong(event.at)}</p>
       </div>
       <DrawerSection title="Overview">

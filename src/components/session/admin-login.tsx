@@ -47,8 +47,8 @@ export function AdminLogin() {
   ];
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
-      <div className="w-full max-w-105 rounded-card border border-border bg-surface p-7 shadow-card">
+    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-6 sm:py-10">
+      <div className="w-full max-w-105 rounded-card border border-border bg-surface p-5 shadow-card sm:p-7">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-card bg-lav text-brand">
             <ShieldCheck className="size-5" aria-hidden />
@@ -103,12 +103,12 @@ export function AdminLogin() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@savantgigs.com"
-              className="mt-1.5 h-control w-full rounded-control border border-border bg-surface px-3 text-ui text-fg outline-none focus:border-brand"
+              className="mt-1.5 h-10.5 w-full rounded-control border border-border bg-surface px-3 text-body text-fg outline-none focus:border-brand sm:h-control sm:text-ui"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="admin-secret" className="text-ui font-medium text-fg">
                 {authMethod === "pin" ? "4-digit PIN" : "Password"}
               </label>
@@ -131,7 +131,7 @@ export function AdminLogin() {
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
               placeholder={authMethod === "pin" ? "••••" : "Enter password"}
-              className="mt-1.5 h-control w-full rounded-control border border-border bg-surface px-3 text-ui text-fg outline-none focus:border-brand"
+              className="mt-1.5 h-10.5 w-full rounded-control border border-border bg-surface px-3 text-body text-fg outline-none focus:border-brand sm:h-control sm:text-ui"
             />
           </div>
 

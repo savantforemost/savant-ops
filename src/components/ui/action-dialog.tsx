@@ -89,19 +89,19 @@ function ActionDialogBody<V, R>({
     const copy = ok ? success(phase.result, values) : { title: failureTitle, description: phase.message };
     return (
       <Shell title={copy.title} onClose={dismiss}>
-        <p className="text-ui text-fg-muted">{copy.description}</p>
+        <p className="[overflow-wrap:anywhere] text-ui text-fg-muted">{copy.description}</p>
         <div
           role="status"
           className={
             ok
-              ? "mt-5 flex h-10.5 items-center gap-2 rounded-card bg-success-bg px-3 text-caption font-medium text-success"
-              : "mt-5 flex h-10.5 items-center gap-2 rounded-card bg-danger-bg px-3 text-caption font-medium text-danger"
+              ? "mt-5 flex min-h-10.5 items-center gap-2 rounded-card bg-success-bg px-3 py-2 text-caption font-medium text-success"
+              : "mt-5 flex min-h-10.5 items-center gap-2 rounded-card bg-danger-bg px-3 py-2 text-caption font-medium text-danger"
           }
         >
-          {ok ? <Check className="size-3.5" strokeWidth={2.5} aria-hidden /> : <span aria-hidden className="w-3.5 text-center font-semibold">!</span>}
+          {ok ? <Check className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden /> : <span aria-hidden className="w-3.5 shrink-0 text-center font-semibold">!</span>}
           {ok ? "Completed" : "Action unsuccessful"}
         </div>
-        <Button variant="primary" size="lg" className="mt-5" onClick={dismiss} autoFocus>
+        <Button variant="primary" size="lg" className="mt-5 w-full sm:w-auto" onClick={dismiss} autoFocus>
           {doneLabel}
         </Button>
       </Shell>
@@ -112,14 +112,14 @@ function ActionDialogBody<V, R>({
   return (
     <Shell title={title} onClose={onClose}>
       <form onSubmit={onSubmit} className="flex flex-col">
-        <p className="text-ui text-fg-muted">{description}</p>
+        <p className="[overflow-wrap:anywhere] text-ui text-fg-muted">{description}</p>
         {warning && <div className="mt-5 rounded-card bg-warning-bg px-3 py-2.5 text-caption text-warning">{warning}</div>}
         <div className="mt-5 flex flex-col gap-4">{fields(values, set)}</div>
-        <div className="mt-5 flex justify-end gap-2 border-t border-border pt-5">
-          <Button size="lg" onClick={onClose} disabled={submitting}>
+        <div className="mt-5 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end sm:pt-5">
+          <Button size="lg" className="w-full sm:w-auto" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" size="lg" variant={tone} disabled={!isValid(values) || submitting}>
+          <Button type="submit" size="lg" className="w-full sm:w-auto" variant={tone} disabled={!isValid(values) || submitting}>
             {submitting ? "Working…" : confirmLabel}
           </Button>
         </div>
@@ -130,9 +130,9 @@ function ActionDialogBody<V, R>({
 
 function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="w-[min(var(--spacing-dialog),calc(100vw-2rem))] rounded-confirm bg-white p-7">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <h2 className="text-h3 font-normal tracking-normal text-fg">{title}</h2>
+    <div className="max-h-[calc(100dvh-1.5rem)] w-[min(var(--spacing-dialog),calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-confirm bg-white p-5 sm:max-h-[calc(100dvh-2rem)] sm:w-[min(var(--spacing-dialog),calc(100vw-2rem))] sm:p-7">
+      <div className="mb-3 flex items-start justify-between gap-3 sm:gap-4">
+        <h2 className="min-w-0 [overflow-wrap:anywhere] text-h4 font-normal tracking-normal text-fg sm:text-h3">{title}</h2>
         <CloseButton onClick={onClose} />
       </div>
       {children}

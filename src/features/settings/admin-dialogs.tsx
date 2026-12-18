@@ -93,7 +93,7 @@ export function ChangeRoleDialog({ admin, ...props }: DialogProps & { admin: Adm
                       : v.selected.filter((x) => x !== r);
                     set({ selected: next });
                   }}
-                  className="mt-0.5 size-4 accent-brand"
+                  className="mt-0.5 size-4 shrink-0 accent-brand"
                 />
                 <span className="min-w-0">
                   <span className="block text-ui font-medium text-fg">{roleTitle[r]}</span>

@@ -39,7 +39,7 @@ export function PricingSettings() {
   return (
     <div className="space-y-6">
       {data.length > 1 && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {data.map((c) => (
             <Button
               key={c.country}
@@ -125,7 +125,7 @@ function CountryPricingForm({
 
   return (
     <form onSubmit={handleSave} className="max-w-2xl space-y-6">
-      <div className="space-y-4 rounded-card border border-border bg-surface p-6">
+      <div className="space-y-4 rounded-card border border-border bg-surface p-4 sm:p-6">
         <div>
           <h2 className="text-title font-medium text-fg">
             Commission &amp; Fees ({settings.country} · {settings.currency})
@@ -185,7 +185,7 @@ function CountryPricingForm({
         </div>
       </div>
 
-      <div className="space-y-3 rounded-card border border-border bg-surface p-6">
+      <div className="space-y-3 rounded-card border border-border bg-surface p-4 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-title font-medium text-fg">Enforce KYC spending limits</h2>
@@ -200,7 +200,7 @@ function CountryPricingForm({
             disabled={!canEdit}
             onChange={(e) => setEnforceLimits(e.target.checked)}
             aria-label="Enforce KYC spending limits"
-            className="mt-1 size-4.5 accent-brand"
+            className="mt-1 size-4.5 shrink-0 accent-brand"
           />
         </div>
       </div>
@@ -218,8 +218,8 @@ function CountryPricingForm({
       )}
 
       {canEdit && (
-        <div className="flex justify-end">
-          <Button type="submit" variant="primary" size="lg" disabled={saving}>
+        <div className="flex sm:justify-end">
+          <Button type="submit" variant="primary" size="lg" className="w-full sm:w-auto" disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
           </Button>
         </div>
@@ -258,7 +258,7 @@ function NumberField({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1.5 h-control w-full rounded-control border border-border bg-surface px-3 text-ui text-fg outline-none focus:border-brand disabled:opacity-60"
+        className="mt-1.5 h-10.5 w-full rounded-control border border-border bg-surface px-3 text-body text-fg outline-none focus:border-brand disabled:opacity-60 sm:h-control sm:text-ui"
       />
       {hint && <p className="mt-1 text-caption text-fg-muted">{hint}</p>}
     </div>

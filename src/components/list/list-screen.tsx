@@ -106,8 +106,8 @@ export function ListScreen<T, P extends ListParams>({
       <PageHeader title={title} description={description} />
       {banner}
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-2.5">
+        <div className="w-full min-w-0 border-b border-border lg:flex-1 lg:border-b-0">
           <Tabs
             label={`Filter ${entity}`}
             options={tabs}
@@ -119,7 +119,7 @@ export function ListScreen<T, P extends ListParams>({
           />
         </div>
         {!readOnly && (
-          <>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {showFilters && (
               <Button onClick={() => setFilterOpen(true)}>
                 <Funnel className="size-3.75" aria-hidden />
@@ -131,7 +131,7 @@ export function ListScreen<T, P extends ListParams>({
               Export
             </Button>
             {actions}
-          </>
+          </div>
         )}
       </div>
 

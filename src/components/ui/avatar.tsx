@@ -5,8 +5,8 @@ import { cn } from "@/lib/cn";
 const sizes = {
   sm: "size-6.5 text-overline", // table rows
   md: "size-7.5 text-micro", // team table
-  lg: "size-16 text-h3", // drawers
-  xl: "size-22 text-h2", // record pages
+  lg: "size-12 text-title sm:size-16 sm:text-h3", // drawers
+  xl: "size-14 text-h4 sm:size-22 sm:text-h2", // record pages
 };
 
 export function Avatar({ name, src, size = "sm" }: { name: string; src?: string; size?: keyof typeof sizes }) {

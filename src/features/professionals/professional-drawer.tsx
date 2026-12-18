@@ -56,11 +56,11 @@ function Body({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <Avatar name={pro.name} src={pro.avatarUrl} size="lg" />
-        <div>
-          <p className="text-h3 font-normal text-fg">{pro.name}</p>
-          <p className="mt-1 text-ui text-fg-muted">
+        <div className="min-w-0 flex-1">
+          <p className="[overflow-wrap:anywhere] text-h4 font-normal text-fg sm:text-h3">{pro.name}</p>
+          <p className="mt-1 [overflow-wrap:anywhere] text-ui text-fg-muted">
             {pro.service} · {serviceArea(pro)}
           </p>
         </div>
@@ -89,19 +89,19 @@ function Body({
               ["Commission", `${pro.commission}%`],
             ]}
           />
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {canCertify && canBeCertified(pro) && (
-              <Button variant="primary" size="lg" onClick={() => setDialog("grant")}>
+              <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={() => setDialog("grant")}>
                 Grant Savant Certified
               </Button>
             )}
             {canCertify && pro.tier === "savant_certified" && (
-              <Button variant="danger" size="lg" onClick={() => setDialog("revoke")}>
+              <Button variant="danger" size="lg" className="w-full sm:w-auto" onClick={() => setDialog("revoke")}>
                 Revoke certification
               </Button>
             )}
             {showRecordLink && (
-              <ButtonLink href={`/professionals/${pro.id}`} size="lg" onClick={onClose}>
+              <ButtonLink href={`/professionals/${pro.id}`} size="lg" className="w-full sm:w-auto" onClick={onClose}>
                 Open full record
               </ButtonLink>
             )}
@@ -125,9 +125,9 @@ function Timeline({ pro }: { pro: Professional }) {
           <span className="absolute top-1.5 left-0.5 size-2 rounded-pill bg-border-strong" aria-hidden />
           <span className="absolute top-5 bottom-3 left-1.5 w-px bg-border" aria-hidden />
           <p className="text-caption text-fg-muted">{formatDateTimeLong(entry.at)}</p>
-          <p className="mt-2 text-body-sm font-medium text-fg">{entry.title}</p>
-          <p className="mt-1 text-ui text-fg-muted">{entry.actor}</p>
-          {entry.note && <p className="mt-3 rounded-card bg-muted px-3 py-3 text-ui text-fg">{entry.note}</p>}
+          <p className="mt-2 break-words text-body-sm font-medium text-fg">{entry.title}</p>
+          <p className="mt-1 break-words text-ui text-fg-muted">{entry.actor}</p>
+          {entry.note && <p className="mt-3 break-words rounded-card bg-muted px-3 py-3 text-ui text-fg">{entry.note}</p>}
         </li>
       ))}
     </ol>

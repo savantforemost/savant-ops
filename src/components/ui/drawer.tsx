@@ -24,9 +24,9 @@ export function Drawer({
       label={title}
       placement="right"
     >
-      <div className="flex h-full flex-col overflow-y-auto bg-white p-6">
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <h2 className="text-title font-medium text-fg">{title}</h2>
+      <div className="flex h-full flex-col overflow-y-auto overscroll-contain bg-white p-4 sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6 sm:gap-4">
+          <h2 className="min-w-0 truncate text-title font-medium text-fg">{title}</h2>
           <CloseButton onClick={onClose} />
         </div>
         {children}
@@ -40,9 +40,12 @@ export function DrawerRows({ rows, className }: { rows: [label: string, value: R
   return (
     <dl className={cn("flex flex-col", className)}>
       {rows.map(([label, value]) => (
-        <div key={label} className="grid min-h-15.5 grid-cols-[157px_1fr] items-center gap-3 text-body-sm">
-          <dt className="text-ui text-fg-muted">{label}</dt>
-          <dd className="text-fg">{value}</dd>
+        <div
+          key={label}
+          className="grid grid-cols-1 gap-1 border-b border-border/60 py-3 text-body-sm last:border-b-0 sm:min-h-15.5 sm:grid-cols-[157px_1fr] sm:items-center sm:gap-3 sm:border-b-0 sm:py-2"
+        >
+          <dt className="text-caption text-fg-muted sm:text-ui">{label}</dt>
+          <dd className="min-w-0 [overflow-wrap:anywhere] text-fg">{value}</dd>
         </div>
       ))}
     </dl>
@@ -51,7 +54,7 @@ export function DrawerRows({ rows, className }: { rows: [label: string, value: R
 
 export function DrawerSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t border-border pt-6">
+    <section className="border-t border-border pt-4 sm:pt-6">
       <h3 className="text-overline font-medium tracking-wide text-fg-muted uppercase">{title}</h3>
       {children}
     </section>

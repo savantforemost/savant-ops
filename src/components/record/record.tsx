@@ -34,9 +34,9 @@ export function BackButton({ href, label }: { href: string; label: string }) {
 export function RecordHeader({ title, subtitle, back }: { title: string; subtitle: string; back: ReactNode }) {
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-record font-medium text-fg">{title}</h1>
-        <p className="text-lead text-fg-muted">{subtitle}</p>
+      <div className="flex min-w-0 flex-col gap-1.5 sm:gap-2">
+        <h1 className="[overflow-wrap:anywhere] text-h2 font-medium text-fg sm:text-h1 lg:text-record">{title}</h1>
+        <p className="[overflow-wrap:anywhere] text-body-sm text-fg-muted sm:text-lead">{subtitle}</p>
       </div>
       {back}
     </>
@@ -58,12 +58,12 @@ export function PersonHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-5">
-      <div className="flex items-center gap-4">
+    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-5">
+      <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
         <Avatar name={name} src={avatarUrl} size="xl" />
-        <div className="flex flex-col gap-1">
-          <h1 className="text-person font-medium text-fg">{name}</h1>
-          <p className="text-lead text-fg-muted">{subtitle}</p>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:gap-1">
+          <h1 className="[overflow-wrap:anywhere] text-h3 font-medium text-fg sm:text-person">{name}</h1>
+          <p className="[overflow-wrap:anywhere] text-body-sm text-fg-muted sm:text-lead">{subtitle}</p>
           <p
             className={cn(
               "text-ui font-medium",
@@ -76,13 +76,13 @@ export function PersonHeader({
           </p>
         </div>
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">{actions}</div>}
     </div>
   );
 }
 
 export function CardGrid({ children }: { children: ReactNode }) {
-  return <div className="grid items-start gap-5 lg:grid-cols-2 lg:pr-4">{children}</div>;
+  return <div className="grid min-w-0 items-start gap-4 sm:gap-5 lg:grid-cols-2 lg:pr-4">{children}</div>;
 }
 
 export function ReadOnlyBanner() {
@@ -126,8 +126,8 @@ export function RecordStatus({
 export function RecordSkeleton() {
   return (
     <PageContent>
-      <Skeleton className="h-9.5 w-48" />
-      <Skeleton className="h-22 w-96" />
+      <Skeleton className="h-9.5 w-full max-w-48" />
+      <Skeleton className="h-22 w-full max-w-96" />
       <div className="grid gap-5 lg:grid-cols-2">
         <Skeleton className="h-72" />
         <Skeleton className="h-72" />
