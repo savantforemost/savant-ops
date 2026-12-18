@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
-import { api, type CurrentAdmin } from "@/lib/api";
+import { api, ApiError, type CurrentAdmin } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/api/config";
 import { clearHttpCache } from "@/lib/api/http";
 import { can, type Permission } from "@/lib/permissions";
@@ -19,6 +19,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const mockRole = useSessionStore((s) => s.mockRole);
   const apiEnv = useSessionStore((s) => s.apiEnv);
   const sessionNonce = useSessionStore((s) => s.sessionNonce);
+  const pendingAdmin = useSessionStore((s) => s.pendingAdmin);
+  const signedOut = useSessionStore((s) => s.signedOut);
+  const sessionError = useSessionStore((s) => s.sessionError);
+  const setSessionError = useSessionStore((s) => s.setSessionError);
   const hydrated = useSessionStore((s) => s.hydrated);
   const invalidate = useDataStore((s) => s.invalidate);
 
@@ -38,19 +42,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    if (!USE_MOCKS && !hydrated) return;
+    if (!USE_MOCKS && (!hydrated || signedOut || pendingAdmin !== null)) return;
 
     setChecked(false);
     api.session.getCurrentAdmin().then(
       (profile) => {
         if (!cancelled) {
           setAdmin(profile);
+          setSessionError(null);
           setChecked(true);
         }
       },
-      () => {
+      (err: unknown) => {
         if (!cancelled) {
           setAdmin(null);
+          if (
+            !USE_MOCKS &&
+            err instanceof ApiError &&
+            err.message &&
+            err.message !== "Not authenticated" &&
+            err.message !== "Session expired"
+          ) {
+            setSessionError(err.message);
+          }
           setChecked(true);
         }
       },
@@ -58,18 +72,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [mockRole, apiEnv, sessionNonce, hydrated]);
+  }, [mockRole, apiEnv, sessionNonce, hydrated, signedOut, pendingAdmin, setSessionError]);
+
+  const activeAdmin = !USE_MOCKS && signedOut ? null : !USE_MOCKS && pendingAdmin ? pendingAdmin : admin;
+  const activeChecked = !USE_MOCKS && (signedOut || pendingAdmin !== null) ? true : checked;
 
   if (!USE_MOCKS) {
-    if (!hydrated || !checked) {
+    if (!hydrated || !activeChecked) {
       return <div className="min-h-dvh bg-canvas" />;
     }
-    if (!admin || admin.roles.length === 0) {
-      return <AdminLogin />;
+    if (!activeAdmin || activeAdmin.roles.length === 0) {
+      return <AdminLogin initialError={sessionError} />;
     }
   }
 
-  return <SessionContext value={admin}>{children}</SessionContext>;
+  return <SessionContext value={activeAdmin}>{children}</SessionContext>;
 }
 
 /** `null` while the session is loading; treat as no permissions. */

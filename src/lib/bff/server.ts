@@ -92,6 +92,18 @@ export function unwrapEnvelope<T>(raw: unknown): T {
   return raw as T;
 }
 
+export function extractErrorMeta(raw: unknown): { message: string | null; requestId: string | null } {
+  if (!raw || typeof raw !== "object") return { message: null, requestId: null };
+  const rec = raw as { message?: unknown; requestId?: unknown };
+  const message = Array.isArray(rec.message)
+    ? rec.message.map(String).join("; ")
+    : typeof rec.message === "string"
+      ? rec.message
+      : null;
+  const requestId = typeof rec.requestId === "string" ? rec.requestId : null;
+  return { message, requestId };
+}
+
 export async function refreshTokensServerSide(
   env: BffEnv,
   refreshToken: string,
@@ -111,15 +123,36 @@ export async function refreshTokensServerSide(
       }),
       cache: "no-store",
     });
-    if (!upstream.ok) return null;
-    const raw = await upstream.json();
-    const data = unwrapEnvelope<{ accessToken?: string; refreshToken?: string }>(raw);
-    if (!data?.accessToken) return null;
+    const text = await upstream.text();
+    let raw: unknown;
+    try {
+      raw = text ? JSON.parse(text) : undefined;
+    } catch {
+      raw = undefined;
+    }
+    if (!upstream.ok) {
+      console.warn("[ops-bff] token refresh failed", {
+        env,
+        status: upstream.status,
+        ...extractErrorMeta(raw),
+      });
+      return null;
+    }
+    const data = unwrapEnvelope<{ accessToken?: unknown; refreshToken?: unknown }>(raw);
+    if (typeof data?.accessToken !== "string" || !data.accessToken.trim()) return null;
+    const nextRefresh =
+      typeof data.refreshToken === "string" && data.refreshToken.trim()
+        ? data.refreshToken.trim()
+        : refreshToken;
     return {
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken ?? refreshToken,
+      accessToken: data.accessToken.trim(),
+      refreshToken: nextRefresh,
     };
-  } catch {
+  } catch (err) {
+    console.warn("[ops-bff] token refresh network error", {
+      env,
+      message: err instanceof Error ? err.message : String(err),
+    });
     return null;
   }
 }

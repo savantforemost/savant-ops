@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   clearAuthCookies,
+  extractErrorMeta,
   getBackendBaseUrl,
   hasAdminRole,
   parseBffEnv,
@@ -66,7 +67,9 @@ export async function POST(req: NextRequest) {
   }
 
   const data = unwrapEnvelope<BackendSignInPayload>(raw);
-  if (data?.status !== "AUTHENTICATED" || !data.accessToken || !data.user) {
+  const accessToken = typeof data?.accessToken === "string" ? data.accessToken.trim() : "";
+  const refreshToken = typeof data?.refreshToken === "string" ? data.refreshToken.trim() : undefined;
+  if (data?.status !== "AUTHENTICATED" || !accessToken || !data.user) {
     return NextResponse.json(
       {
         message:
@@ -88,6 +91,60 @@ export async function POST(req: NextRequest) {
     return denied;
   }
 
+  // Verify the newly issued token against /users/me before storing cookies so a
+  // backend rejection (e.g. revoked session or invalid JWT) is surfaced instead
+  // of returning 200 and silently bouncing back to the login screen.
+  try {
+    const meRes = await fetch(`${baseUrl}/users/me`, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    });
+    if (!meRes.ok) {
+      const meText = await meRes.text();
+      let meRaw: unknown;
+      try {
+        meRaw = meText ? JSON.parse(meText) : undefined;
+      } catch {
+        meRaw = undefined;
+      }
+      const meta = extractErrorMeta(meRaw);
+      console.warn("[ops-bff] sign-in token rejected by /users/me", {
+        env,
+        status: meRes.status,
+        tokenParts: accessToken.split(".").length,
+        hasBearerPrefix: /^Bearer\s+/i.test(accessToken),
+        hasRefreshToken: Boolean(refreshToken),
+        ...meta,
+      });
+      const rejected = NextResponse.json(
+        {
+          message: meta.message
+            ? `Session verification failed: ${meta.message}`
+            : `Session verification failed (HTTP ${meRes.status}).`,
+          ...(meta.requestId ? { requestId: meta.requestId } : {}),
+        },
+        { status: meRes.status },
+      );
+      clearAuthCookies(rejected, env);
+      return rejected;
+    }
+  } catch (err) {
+    console.warn("[ops-bff] sign-in /users/me verification network error", {
+      env,
+      message: err instanceof Error ? err.message : String(err),
+    });
+    const failed = NextResponse.json(
+      { message: "Could not verify the new session with the backend API. Please try again." },
+      { status: 502 },
+    );
+    clearAuthCookies(failed, env);
+    return failed;
+  }
+
   // Return ONLY the user profile — raw JWTs never leave the server (HttpOnly cookies only).
   const res = NextResponse.json({
     success: true,
@@ -96,6 +153,6 @@ export async function POST(req: NextRequest) {
       user: data.user,
     },
   });
-  setAuthCookies(res, env, data.accessToken, data.refreshToken);
+  setAuthCookies(res, env, accessToken, refreshToken);
   return res;
 }

@@ -6,7 +6,7 @@ import { DEFAULT_API_ENV, setActiveEnv, setActiveMarket, type ApiEnv } from "@/l
 import { clearHttpCache, setUnauthorizedHandler } from "@/lib/api/http";
 import { signOutAdmin } from "@/lib/api/services/session";
 import { setMockRole as applyMockRole } from "@/lib/api/mock/session";
-import type { AdminRole } from "@/lib/api/types";
+import type { AdminRole, CurrentAdmin } from "@/lib/api/types";
 import { useDataStore } from "./data-store";
 
 interface SessionState {
@@ -22,10 +22,17 @@ interface SessionState {
   activeMarket: string;
   setActiveMarket: (market: string) => void;
 
-  /** Incremented on sign-in / sign-out so SessionProvider re-checks the HttpOnly cookie session. */
+  /** Incremented on sign-in / sign-out so SessionProvider refreshes state cleanly. */
   sessionNonce: number;
-  markSignedIn: () => void;
-  signOut: () => void;
+  /** Verified profile returned by /api/ops/auth/sign-in so we don't fire a redundant /users/me. */
+  pendingAdmin: CurrentAdmin | null;
+  /** True after an explicit sign-out / 401 sign-out so we don't race /users/me against /sign-out. */
+  signedOut: boolean;
+  /** Non-persisted reason shown on AdminLogin when session verification fails. */
+  sessionError: string | null;
+  setSessionError: (message: string | null) => void;
+  markSignedIn: (admin?: CurrentAdmin) => void;
+  signOut: (reason?: string) => void;
 
   /** Hydrated flag so we don't flash login before reading persisted preferences. */
   hydrated: boolean;
@@ -45,7 +52,7 @@ export const useSessionStore = create<SessionState>()(
       setApiEnv: (env) => {
         setActiveEnv(env);
         clearHttpCache();
-        set({ apiEnv: env });
+        set({ apiEnv: env, pendingAdmin: null, signedOut: false, sessionError: null });
       },
 
       activeMarket: "ALL",
@@ -58,14 +65,28 @@ export const useSessionStore = create<SessionState>()(
       },
 
       sessionNonce: 0,
-      markSignedIn: () => {
+      pendingAdmin: null,
+      signedOut: false,
+      sessionError: null,
+      setSessionError: (sessionError) => set({ sessionError }),
+      markSignedIn: (admin) => {
         clearHttpCache();
-        set((s) => ({ sessionNonce: s.sessionNonce + 1 }));
+        set((s) => ({
+          sessionNonce: s.sessionNonce + 1,
+          pendingAdmin: admin ?? null,
+          signedOut: false,
+          sessionError: null,
+        }));
       },
-      signOut: () => {
+      signOut: (reason) => {
         clearHttpCache();
+        set((s) => ({
+          sessionNonce: s.sessionNonce + 1,
+          pendingAdmin: null,
+          signedOut: true,
+          sessionError: typeof reason === "string" && reason ? reason : null,
+        }));
         void signOutAdmin();
-        set((s) => ({ sessionNonce: s.sessionNonce + 1 }));
       },
 
       hydrated: false,
@@ -99,6 +120,6 @@ export const useSessionStore = create<SessionState>()(
   ),
 );
 
-setUnauthorizedHandler(() => {
-  useSessionStore.getState().signOut();
+setUnauthorizedHandler((message) => {
+  useSessionStore.getState().signOut(message);
 });

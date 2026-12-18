@@ -19,12 +19,12 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
 }
 
-let onUnauthorized: (() => void) | null = null;
+let onUnauthorized: ((message?: string) => void) | null = null;
 
 /** Kept as a no-op export for backwards compatibility; tokens now live exclusively in HttpOnly cookies. */
 export function setAuthTokenGetter(_getter: () => string | null | undefined) {}
 
-export function setUnauthorizedHandler(handler: (() => void) | null) {
+export function setUnauthorizedHandler(handler: ((message?: string) => void) | null) {
   onUnauthorized = handler;
 }
 
@@ -83,14 +83,14 @@ export async function http<T>(path: string, { query, body, headers, ...init }: R
   const raw = text ? safeJson(text) : undefined;
 
   if (!res.ok) {
-    if (res.status === 401 && path !== "/auth/sign-in" && path !== "/users/me") {
-      getCache.clear();
-      onUnauthorized?.();
-    }
     const message =
       (raw as { message?: string | string[] } | undefined)?.message ??
       `Request failed with ${res.status}`;
     const formatted = Array.isArray(message) ? message.join("; ") : String(message);
+    if (res.status === 401 && path !== "/auth/sign-in" && path !== "/users/me") {
+      getCache.clear();
+      onUnauthorized?.(formatted);
+    }
     throw new ApiError(formatted, res.status, raw);
   }
 

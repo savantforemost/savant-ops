@@ -112,7 +112,7 @@ export function Topbar() {
         {!USE_MOCKS && admin && (
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => signOut()}
             aria-label="Sign out"
             title="Sign out"
             className="hidden size-9 shrink-0 items-center justify-center rounded-card text-fg-muted hover:bg-muted hover:text-fg sm:flex sm:size-7.5"

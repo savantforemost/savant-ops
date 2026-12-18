@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   accessCookieName,
   clearAuthCookies,
+  extractErrorMeta,
   getBackendBaseUrl,
   parseBffEnv,
   refreshCookieName,
@@ -107,6 +108,13 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
   const res = NextResponse.json(respJson, { status: upstream.status });
 
   if (upstream.status === 401) {
+    console.warn("[ops-bff] upstream 401", {
+      env,
+      subPath,
+      hadRefreshToken: Boolean(refreshToken),
+      refreshSucceeded: Boolean(rotated),
+      ...extractErrorMeta(respJson),
+    });
     clearAuthCookies(res, env);
   } else if (rotated) {
     setAuthCookies(res, env, rotated.accessToken, rotated.refreshToken);

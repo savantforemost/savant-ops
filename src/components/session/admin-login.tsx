@@ -9,9 +9,10 @@ import { signInAdmin } from "@/lib/api/services/session";
 import { cn } from "@/lib/cn";
 import { useSessionStore } from "@/stores/session-store";
 
-export function AdminLogin() {
+export function AdminLogin({ initialError = null }: { initialError?: string | null } = {}) {
   const apiEnv = useSessionStore((s) => s.apiEnv);
   const setApiEnv = useSessionStore((s) => s.setApiEnv);
+  const setSessionError = useSessionStore((s) => s.setSessionError);
   const markSignedIn = useSessionStore((s) => s.markSignedIn);
 
   const [email, setEmail] = useState("");
@@ -23,17 +24,18 @@ export function AdminLogin() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setSessionError(null);
     if (!email.trim() || !secret.trim()) {
       setError("Enter your admin email and credential.");
       return;
     }
     setSubmitting(true);
     try {
-      await signInAdmin({
+      const result = await signInAdmin({
         email,
         ...(authMethod === "pin" ? { pin: secret } : { password: secret }),
       });
-      markSignedIn();
+      markSignedIn(result.admin);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not sign in. Please try again.");
     } finally {
@@ -135,9 +137,9 @@ export function AdminLogin() {
             />
           </div>
 
-          {error && (
+          {(error ?? initialError) && (
             <div className="rounded-card bg-danger-bg px-3 py-2.5 text-caption text-danger">
-              {error}
+              {error ?? initialError}
             </div>
           )}
 
