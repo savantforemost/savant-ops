@@ -4,6 +4,7 @@ import {
   clearAuthCookies,
   extractErrorMeta,
   getBackendBaseUrl,
+  getDeviceFingerprint,
   parseBffEnv,
   refreshCookieName,
   refreshTokensServerSide,
@@ -54,6 +55,7 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
 
   let accessToken = req.cookies.get(accessCookieName(env))?.value;
   const refreshToken = req.cookies.get(refreshCookieName(env))?.value;
+  const deviceFingerprint = getDeviceFingerprint(req, env);
 
   if (!accessToken && !refreshToken) {
     return NextResponse.json({ message: "Not authenticated" }, { status: 401 });
@@ -61,7 +63,7 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
 
   let rotated: { accessToken: string; refreshToken: string | null } | null = null;
   if (!accessToken && refreshToken) {
-    rotated = await refreshTokensServerSide(env, refreshToken);
+    rotated = await refreshTokensServerSide(env, refreshToken, deviceFingerprint);
     if (!rotated) {
       const unauth = NextResponse.json({ message: "Session expired" }, { status: 401 });
       clearAuthCookies(unauth, env);
@@ -85,15 +87,44 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
       cache: "no-store",
     });
 
-  let upstream = await forward(accessToken!);
+  let upstream: Response;
+  try {
+    upstream = await forward(accessToken!);
+  } catch (err) {
+    const cause = err instanceof Error && "cause" in err ? (err.cause as { code?: string } | undefined) : undefined;
+    console.warn("[ops-bff] upstream network error", {
+      env,
+      subPath,
+      code: cause?.code,
+      message: err instanceof Error ? err.message : String(err),
+    });
+    return NextResponse.json(
+      { message: "Could not reach backend API. Check your network connection and retry." },
+      { status: 502 },
+    );
+  }
 
   // Silent server-side 401 refresh: rotate HttpOnly cookies & retry transparently
   if (upstream.status === 401 && refreshToken && !rotated) {
-    const nextTokens = await refreshTokensServerSide(env, refreshToken);
+    const nextTokens = await refreshTokensServerSide(env, refreshToken, deviceFingerprint);
     if (nextTokens) {
       rotated = nextTokens;
       accessToken = nextTokens.accessToken;
-      upstream = await forward(accessToken);
+      try {
+        upstream = await forward(accessToken);
+      } catch (err) {
+        const cause = err instanceof Error && "cause" in err ? (err.cause as { code?: string } | undefined) : undefined;
+        console.warn("[ops-bff] upstream network error after refresh", {
+          env,
+          subPath,
+          code: cause?.code,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        return NextResponse.json(
+          { message: "Could not reach backend API after refreshing session. Please retry." },
+          { status: 502 },
+        );
+      }
     }
   }
 
