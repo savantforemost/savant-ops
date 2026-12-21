@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FolderTree, Plus } from "lucide-react";
+import { FolderTree, Plus, SlidersHorizontal } from "lucide-react";
 import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
 import { useCan } from "@/components/session/session-provider";
@@ -34,6 +34,8 @@ export function ServiceCatalogueView() {
   const router = useRouter();
   const canManage = useCan("catalog.manage");
   const [adding, setAdding] = useState(false);
+  const [bulkFloorOpen, setBulkFloorOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CatalogCategory | null>(null);
@@ -42,8 +44,8 @@ export function ServiceCatalogueView() {
   const [linkingBusy, setLinkingBusy] = useState(false);
 
   const { data: categories, refetch: refetchCategories } = useApi(
-    () => (categoriesOpen || adding ? api.categories.list() : Promise.resolve([])),
-    [categoriesOpen, adding],
+    () => (categoriesOpen || adding || bulkFloorOpen ? api.categories.list() : Promise.resolve([])),
+    [categoriesOpen, adding, bulkFloorOpen],
   );
   const { data: managingCat, refetch: refetchManagingCat } = useApi(
     () => (managingCatId ? api.categories.getWithServices(managingCatId) : Promise.resolve(null)),
@@ -80,6 +82,7 @@ export function ServiceCatalogueView() {
   return (
     <>
       <ListScreen
+        key={refreshKey}
         title="Service catalogue"
         description="Manage the service taxonomy, categories, minimum price floors, and availability."
         entity="services"
@@ -97,6 +100,10 @@ export function ServiceCatalogueView() {
         actions={
           canManage ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Button variant="neutral" onClick={() => setBulkFloorOpen(true)}>
+                <SlidersHorizontal className="size-3.75" aria-hidden />
+                Set all price floors
+              </Button>
               <Button variant="neutral" onClick={() => setCategoriesOpen(true)}>
                 <FolderTree className="size-3.75" aria-hidden />
                 Categories
@@ -279,6 +286,64 @@ export function ServiceCatalogueView() {
             description: `Category renamed to ${c.name}.`,
           })}
           failureTitle="Could not update category"
+        />
+      )}
+
+      {bulkFloorOpen && (
+        <ActionDialog
+          open
+          onClose={() => setBulkFloorOpen(false)}
+          title="Set minimum price floor in bulk"
+          description="Update the minimum labor price floor for all services (or one category) at once. Enter 0 to allow any amount."
+          initialValues={{ priceFloorNaira: "0", categoryId: "__ALL__", scope: "active" }}
+          fields={(v, set) => (
+            <>
+              <TextInput
+                label="Minimum price floor (NGN)"
+                type="number"
+                min="0"
+                placeholder="0"
+                value={v.priceFloorNaira}
+                onChange={(e) => set({ priceFloorNaira: e.target.value })}
+                required
+              />
+              <Select
+                label="Category scope"
+                value={v.categoryId}
+                options={[
+                  { value: "__ALL__", label: "All categories (every service)" },
+                  ...(categories ?? []).map((c) => ({ value: c.id, label: c.name })),
+                ]}
+                onChange={(categoryId) => set({ categoryId })}
+              />
+              <Select
+                label="Service status"
+                value={v.scope}
+                options={[
+                  { value: "active", label: "Active services only" },
+                  { value: "all", label: "All services (including disabled)" },
+                ]}
+                onChange={(scope) => set({ scope })}
+              />
+            </>
+          )}
+          isValid={(v) => v.priceFloorNaira.trim() !== "" && Number(v.priceFloorNaira) >= 0 && !Number.isNaN(Number(v.priceFloorNaira))}
+          confirmLabel="Apply to services"
+          submit={async (v) => {
+            const subunits = String(Math.round(Number(v.priceFloorNaira || "0") * 100));
+            const res = await api.services.bulkUpdateFloor({
+              minLaborSubunits: subunits,
+              ...(v.categoryId && v.categoryId !== "__ALL__" ? { categoryId: v.categoryId } : {}),
+              onlyActive: v.scope !== "all",
+            });
+            setRefreshKey((k) => k + 1);
+            return res;
+          }}
+          success={(res) => ({
+            title: "Price floors updated",
+            description: `Updated ${res.updatedCount} service${res.updatedCount === 1 ? "" : "s"}.`,
+          })}
+          failureTitle="Could not update price floors"
         />
       )}
 

@@ -84,9 +84,13 @@ export const endpoints = {
   category: id("/catalog/categories"),
   services: "/catalog/services",
   service: id("/catalog/services"),
+  bulkServiceFloor: "/catalog/services/bulk-floor",
 
   transactions: "/admin/transactions",
   transaction: id("/admin/transactions"),
+  analyticsDashboard: "/admin/analytics/dashboard",
+  analyticsRevenueSeries: "/admin/analytics/revenue-series",
+  platformRevenue: "/wallet/revenue",
   transfers: "/admin/transfers",
   retryTransfer: (transferId: string) => `/admin/transfers/${encodeURIComponent(transferId)}/retry`,
 
@@ -99,6 +103,9 @@ export const endpoints = {
 
   auditEvents: "/admin/audit-logs",
   auditEvent: id("/admin/audit-logs"),
+  auditEntity: (targetType: string, targetId: string) =>
+    `/admin/audit-logs/entity/${encodeURIComponent(targetType)}/${encodeURIComponent(targetId)}`,
+  auditActor: (actorId: string) => `/admin/audit-logs/actor/${encodeURIComponent(actorId)}`,
   serverLogs: "/admin/server-logs",
 
   pricingSettings: "/admin/settings",

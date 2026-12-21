@@ -50,9 +50,15 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
   const canDelete = useCan("users.manage");
   const canManageRoles = useCan("admins.manage");
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [listDrawer, setListDrawer] = useState<"kyc" | "sessions" | null>(null);
+  const [listDrawer, setListDrawer] = useState<"kyc" | "sessions" | "audit" | "actor_audit" | null>(null);
   const [drawerPage, setDrawerPage] = useState(1);
   const { data: user, error, refetch } = useApi(() => api.users.getUser(id), [id]);
+  const isStaffTarget = Boolean(user?.roles && user.roles.length > 0);
+  const { data: entityAudit } = useApi(() => api.auditEvents.forEntity("USER", id), [id]);
+  const { data: actorAudit } = useApi(
+    () => (canManageRoles && isStaffTarget ? api.auditEvents.forActor(id) : Promise.resolve([])),
+    [canManageRoles, isStaffTarget, id],
+  );
   useDetailCrumb(user?.name);
 
   const back = <BackButton href="/users" label="Back to users" />;
@@ -256,10 +262,99 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
         </CardGrid>
       ) : null}
 
+      <CardGrid>
+        <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-h4 font-normal text-fg">Audit trail</h2>
+            {(entityAudit?.length ?? 0) > 5 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerPage(1);
+                  setListDrawer("audit");
+                }}
+                className="shrink-0 text-caption font-medium text-brand hover:underline"
+              >
+                See all ({entityAudit!.length})
+              </button>
+            )}
+          </div>
+          {!entityAudit?.length ? (
+            <p className="py-3 text-ui text-fg-muted">No audit events recorded for this account.</p>
+          ) : (
+            <div>
+              {entityAudit.slice(0, 5).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-body-sm font-medium text-fg">{ev.event}</p>
+                    <p className="truncate text-caption text-fg-muted">
+                      {ev.actor.name} · {formatDateTime(ev.at)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-body-sm font-semibold text-fg-muted">
+                    {ev.reason ?? "Recorded"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {canManageRoles && isStaffTarget && (
+          <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-h4 font-normal text-fg">Admin actions performed</h2>
+              {(actorAudit?.length ?? 0) > 5 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerPage(1);
+                    setListDrawer("actor_audit");
+                  }}
+                  className="shrink-0 text-caption font-medium text-brand hover:underline"
+                >
+                  See all ({actorAudit!.length})
+                </button>
+              )}
+            </div>
+            {!actorAudit?.length ? (
+              <p className="py-3 text-ui text-fg-muted">No administrative actions recorded yet.</p>
+            ) : (
+              <div>
+                {actorAudit.slice(0, 5).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 last:border-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-body-sm font-medium text-fg">{ev.event}</p>
+                      <p className="truncate text-caption text-fg-muted">
+                        {ev.target.label} · {formatDateTime(ev.at)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </CardGrid>
+
       <Drawer
         open={listDrawer !== null}
         onClose={() => setListDrawer(null)}
-        title={listDrawer === "kyc" ? "All KYC verification checks" : "All device sessions"}
+        title={
+          listDrawer === "kyc"
+            ? "All KYC verification checks"
+            : listDrawer === "sessions"
+              ? "All device sessions"
+              : listDrawer === "actor_audit"
+                ? "All admin actions performed"
+                : "All account audit events"
+        }
       >
         {listDrawer === "kyc" && user.verifications && (
           <div className="space-y-3">
@@ -332,6 +427,59 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
               page={drawerPage}
               pageSize={10}
               total={user.sessions.length}
+              onPageChange={setDrawerPage}
+            />
+          </div>
+        )}
+        {listDrawer === "audit" && entityAudit && (
+          <div className="space-y-3">
+            <div className="rounded-card bg-muted px-3.5 py-2 sm:px-5">
+              {entityAudit.slice((drawerPage - 1) * 10, drawerPage * 10).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-body-sm font-medium text-fg">{ev.event}</p>
+                    <p className="truncate text-caption text-fg-muted">
+                      {ev.actor.name} · {formatDateTime(ev.at)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-body-sm font-semibold text-fg-muted">
+                    {ev.reason ?? "Recorded"}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <Pagination
+              page={drawerPage}
+              pageSize={10}
+              total={entityAudit.length}
+              onPageChange={setDrawerPage}
+            />
+          </div>
+        )}
+        {listDrawer === "actor_audit" && actorAudit && (
+          <div className="space-y-3">
+            <div className="rounded-card bg-muted px-3.5 py-2 sm:px-5">
+              {actorAudit.slice((drawerPage - 1) * 10, drawerPage * 10).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-body-sm font-medium text-fg">{ev.event}</p>
+                    <p className="truncate text-caption text-fg-muted">
+                      {ev.target.label} · {formatDateTime(ev.at)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <Pagination
+              page={drawerPage}
+              pageSize={10}
+              total={actorAudit.length}
               onPageChange={setDrawerPage}
             />
           </div>

@@ -280,6 +280,23 @@ export const services = {
     }
     return mapService(await http<BackendService>(endpoints.service(id), { method: "PATCH", body: input }));
   },
+  async bulkUpdateFloor(input: {
+    minLaborSubunits: string;
+    categoryId?: string;
+    onlyActive?: boolean;
+  }): Promise<{ updatedCount: number; minLaborSubunits: string; categoryId: string | null }> {
+    if (USE_MOCKS) {
+      return delay({
+        updatedCount: db.services.length,
+        minLaborSubunits: input.minLaborSubunits,
+        categoryId: input.categoryId ?? null,
+      });
+    }
+    return http<{ updatedCount: number; minLaborSubunits: string; categoryId: string | null }>(
+      endpoints.bulkServiceFloor,
+      { method: "PATCH", body: input },
+    );
+  },
 };
 
 export interface CatalogCategory {
@@ -651,5 +668,19 @@ export const auditEvents = {
     const found = page.items.find((i) => i.id === id);
     if (!found) throw new Error("Audit event not found");
     return found;
+  },
+  async forEntity(targetType: string, targetId: string): Promise<AuditEvent[]> {
+    if (USE_MOCKS) {
+      return delay(db.auditEvents.filter((e) => e.target.id === targetId));
+    }
+    const rows = await http<BackendAuditLog[]>(endpoints.auditEntity(targetType, targetId));
+    return rows.map(mapAudit);
+  },
+  async forActor(actorId: string): Promise<AuditEvent[]> {
+    if (USE_MOCKS) {
+      return delay(db.auditEvents.filter((e) => e.actor.name.includes(actorId.slice(0, 6))));
+    }
+    const rows = await http<BackendAuditLog[]>(endpoints.auditActor(actorId));
+    return rows.map(mapAudit);
   },
 };

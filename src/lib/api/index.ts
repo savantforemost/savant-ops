@@ -1,3 +1,4 @@
+import * as analytics from "./services/analytics";
 import * as notifications from "./services/notifications";
 import * as overview from "./services/overview";
 import * as professionals from "./services/professionals";
@@ -17,6 +18,7 @@ export const api = {
   session,
   search,
   overview,
+  analytics,
   notifications,
   riskFlags,
   users,

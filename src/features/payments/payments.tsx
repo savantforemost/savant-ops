@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { BarChart3, RefreshCw } from "lucide-react";
 import { ListScreen } from "@/components/list/list-screen";
 import { RecordPage } from "@/components/record/record-page";
 import { useCan } from "@/components/session/session-provider";
@@ -17,6 +17,7 @@ import { useApi } from "@/hooks/use-api";
 import { api, type Transaction } from "@/lib/api";
 import type { AdminTransferEvent } from "@/lib/api/services/records";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { FinanceAnalyticsDrawer } from "./finance-analytics-drawer";
 
 const columns: Column<Transaction>[] = [
   { key: "id", header: "Transaction", width: "w-40", cell: (t) => t.id },
@@ -34,6 +35,7 @@ export function PaymentsView() {
   const queueParam = searchParams.get("queue");
   const [lastQueueParam, setLastQueueParam] = useState<string | null>(queueParam);
   const [queueOpen, setQueueOpen] = useState(queueParam === "transfers");
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<AdminTransferEvent["status"] | "ALL">(
     queueParam === "transfers" ? "FAILED" : "ALL",
   );
@@ -85,12 +87,22 @@ export function PaymentsView() {
         rowLabel={(t) => t.id}
         onRowClick={(t) => router.push(`/payments/${t.id}`)}
         actions={
-          <Button variant="neutral" onClick={() => setQueueOpen(true)}>
-            <RefreshCw className="size-3.75" aria-hidden />
-            Transfer queue
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canRetry && (
+              <Button variant="neutral" onClick={() => setAnalyticsOpen(true)}>
+                <BarChart3 className="size-3.75" aria-hidden />
+                Analytics
+              </Button>
+            )}
+            <Button variant="neutral" onClick={() => setQueueOpen(true)}>
+              <RefreshCw className="size-3.75" aria-hidden />
+              Transfer queue
+            </Button>
+          </div>
         }
       />
+
+      <FinanceAnalyticsDrawer open={analyticsOpen} onClose={() => setAnalyticsOpen(false)} />
 
       <Drawer open={queueOpen} onClose={() => setQueueOpen(false)} title="Transfer & refund queue">
         <div className="space-y-4">
