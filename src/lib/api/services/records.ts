@@ -575,10 +575,37 @@ export const disputes = {
   },
 };
 
-/* ---------- Support cases (not yet in backend) ---------- */
+/* ---------- Support cases ---------- */
+
+interface BackendSupportCase {
+  id: string;
+  caseCode: string;
+  requesterName: string;
+  issue: string;
+  status: SupportCase["status"];
+  channel: string;
+  assignee: string | null;
+  callbackSla: string | null;
+  escalation: string;
+  createdAt: string;
+}
+
+function mapSupportCase(c: BackendSupportCase): SupportCase {
+  return {
+    id: c.id,
+    requesterName: c.requesterName,
+    issue: `${c.caseCode} · ${c.issue}`,
+    status: c.status,
+    channel: c.channel,
+    assignee: c.assignee,
+    callbackSla: c.callbackSla,
+    escalation: c.escalation,
+    createdAt: c.createdAt,
+  };
+}
 
 export const supportCases = {
-  list(params: ListCasesParams = {}): Promise<Paginated<SupportCase>> {
+  async list(params: ListCasesParams = {}): Promise<Paginated<SupportCase>> {
     if (USE_MOCKS) {
       return delay(
         paginate(
@@ -589,14 +616,46 @@ export const supportCases = {
         ),
       );
     }
-    return Promise.resolve({ items: [], total: 0, page: params.page ?? 1, pageSize: params.pageSize ?? 20 });
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    const statusParam = params.status?.length === 1 ? params.status[0] : undefined;
+    const res = await http<{ items: BackendSupportCase[]; total: number; page: number; limit: number }>(
+      endpoints.supportCases,
+      { query: { page, limit: pageSize, status: statusParam, search: params.search } },
+    );
+    let items = res.items.map(mapSupportCase);
+    if (params.status?.length) items = items.filter((c) => inList(params.status, c.status));
+    return {
+      items,
+      total: params.status?.length && params.status.length > 1 ? items.length : res.total,
+      page: res.page,
+      pageSize: res.limit,
+    };
   },
-  get(id: string): Promise<SupportCase> {
+  async get(id: string): Promise<SupportCase> {
     if (USE_MOCKS) {
       const item = db.supportCases.find((row) => row.id === id);
       return item ? delay(item) : notFound("Support case");
     }
-    return Promise.reject(new Error("Support cases are not enabled on the backend yet."));
+    return mapSupportCase(await http<BackendSupportCase>(endpoints.supportCase(id)));
+  },
+  async update(
+    id: string,
+    input: {
+      status?: SupportCase["status"];
+      assigneeName?: string | null;
+      callbackSla?: string | null;
+      escalation?: string;
+      resolutionNote?: string | null;
+    },
+  ): Promise<SupportCase> {
+    if (USE_MOCKS) {
+      const item = db.supportCases.find((row) => row.id === id);
+      return item ? delay({ ...item, ...input }) : notFound("Support case");
+    }
+    return mapSupportCase(
+      await http<BackendSupportCase>(endpoints.supportCase(id), { method: "PATCH", body: input }),
+    );
   },
 };
 

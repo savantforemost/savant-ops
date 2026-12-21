@@ -164,6 +164,42 @@ export function UserRecord({ params }: { params: Promise<{ id: string }> }) {
         </CardGrid>
       )}
 
+      {user.bankVerifications?.length ? (
+        <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-h4 font-normal text-fg">Payout bank verification history</h2>
+            <span className="text-caption text-fg-muted">{user.bankVerifications.length} record(s)</span>
+          </div>
+          <div>
+            {user.bankVerifications.slice(0, 5).map((b) => {
+              const scoreNum = Number(b.similarityScore);
+              const isMismatch = Number.isFinite(scoreNum) && scoreNum < 92;
+              return (
+                <div
+                  key={b.id}
+                  className="flex min-h-11.5 items-center justify-between gap-4 border-b border-border py-2.5 last:border-b-0"
+                >
+                  <div className="min-w-0">
+                    <p className="text-body-sm font-medium text-fg">
+                      {b.accountName} · {b.accountNumberMasked}
+                    </p>
+                    <p className="truncate text-caption text-fg-muted">
+                      ID name: {b.verifiedIdName} · {b.country}/{b.method}
+                      {b.bankCode ? ` (${b.bankCode})` : ""} · {formatDateTime(b.createdAt)}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-body-sm font-semibold ${isMismatch ? "text-pending" : "text-success"}`}
+                  >
+                    {Number.isFinite(scoreNum) ? `${scoreNum.toFixed(0)}% match` : b.similarityScore}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {(user.verifications?.length || user.sessions?.length) ? (
         <CardGrid>
           <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">

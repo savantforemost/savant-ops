@@ -51,6 +51,9 @@ export async function listPricingSettings(): Promise<CountryPricingSettings[]> {
         stepUpPayoutThresholdSubunits: "10000000",
         enforceKycSpendingLimits: false,
         tierLimits: null,
+        autoReleaseHours: 72,
+        disputeEvidenceHours: 48,
+        disputeDualApprovalThresholdSubunits: null,
         updatedBy: null,
         updatedAt: null,
       },
@@ -128,7 +131,9 @@ export async function listSessions(): Promise<AdminSession[]> {
   }));
 }
 
-export function inviteAdministrator(input: InviteAdminInput): Promise<Administrator> {
+export async function inviteAdministrator(
+  input: InviteAdminInput,
+): Promise<Administrator & { inviteToken?: string; expiresAt?: string }> {
   if (USE_MOCKS) {
     const denied = forbidden("admins.manage");
     if (denied) return denied;
@@ -147,11 +152,45 @@ export function inviteAdministrator(input: InviteAdminInput): Promise<Administra
     };
     db.administrators.push(admin);
     recordAudit({ event: "Administrator invited", category: "account_access", target: { id: admin.id, label: admin.name }, changes: [{ label: "Role", value: roleName[admin.role] }], reason: null });
-    return delay(admin);
+    return delay({ ...admin, inviteToken: "mock-invite-token" });
   }
-  return Promise.reject(
-    new ApiError("Invite staff by having them sign up first, then promote their role via Users.", 501),
-  );
+  const res = await http<{
+    id: string;
+    email: string;
+    role: string;
+    status: string;
+    expiresAt: string;
+    inviteToken: string;
+  }>(endpoints.invitations, {
+    method: "POST",
+    body: {
+      email: input.email.trim().toLowerCase(),
+      role: toBackendRole(input.role),
+    },
+  });
+  return {
+    id: res.id,
+    name: input.name.trim() || res.email,
+    email: res.email,
+    role: input.role,
+    status: "invited",
+    lastActiveAt: null,
+    twoFactorEnabled: true,
+    inviteToken: res.inviteToken,
+    expiresAt: res.expiresAt,
+  };
+}
+
+export async function listInvitations(): Promise<
+  Array<{ id: string; email: string; role: string; status: string; expiresAt: string; createdAt: string }>
+> {
+  if (USE_MOCKS) return delay([]);
+  return http(endpoints.invitations);
+}
+
+export async function revokeInvitation(id: string): Promise<void> {
+  if (USE_MOCKS) return delay(undefined);
+  await http(`${endpoints.invitations}/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function changeAdministratorRoles(

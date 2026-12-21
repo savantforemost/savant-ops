@@ -85,6 +85,20 @@ export interface User {
   roles?: AdminRole[];
   sessions?: UserSessionSummary[];
   verifications?: UserKycSummary[];
+  bankVerifications?: UserBankVerificationSummary[];
+}
+
+export interface UserBankVerificationSummary {
+  id: ID;
+  country: string;
+  method: string;
+  bankCode: string | null;
+  accountNumberMasked: string;
+  accountName: string;
+  verifiedIdName: string;
+  similarityScore: string;
+  isApproved: boolean;
+  createdAt: ISODate;
 }
 
 export interface ListUsersParams extends ListParams {
@@ -354,6 +368,9 @@ export interface CountryPricingSettings {
     TIER_1_VERIFIED?: TierLimitSetting;
     TIER_2_ENTERPRISE?: TierLimitSetting;
   } | null;
+  autoReleaseHours: number;
+  disputeEvidenceHours: number;
+  disputeDualApprovalThresholdSubunits: string | null;
   updatedBy: string | null;
   updatedAt: ISODate | null;
 }
@@ -366,6 +383,9 @@ export interface UpdateCountryPricingSettingsInput {
   stepUpPayoutThresholdSubunits?: string | null;
   enforceKycSpendingLimits?: boolean;
   tierLimits?: CountryPricingSettings["tierLimits"];
+  autoReleaseHours?: number;
+  disputeEvidenceHours?: number;
+  disputeDualApprovalThresholdSubunits?: string | null;
 }
 
 export interface WorkspaceSettings {

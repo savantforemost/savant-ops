@@ -80,6 +80,11 @@ function CountryPricingForm({
   const [lateFee, setLateFee] = useState(subunitsToMajor(settings.lateCancellationFeeSubunits));
   const [stepUpThreshold, setStepUpThreshold] = useState(subunitsToMajor(settings.stepUpPayoutThresholdSubunits));
   const [enforceLimits, setEnforceLimits] = useState(settings.enforceKycSpendingLimits);
+  const [autoReleaseHours, setAutoReleaseHours] = useState(String(settings.autoReleaseHours ?? 72));
+  const [disputeEvidenceHours, setDisputeEvidenceHours] = useState(String(settings.disputeEvidenceHours ?? 48));
+  const [dualApprovalThreshold, setDualApprovalThreshold] = useState(
+    subunitsToMajor(settings.disputeDualApprovalThresholdSubunits),
+  );
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -92,6 +97,9 @@ function CountryPricingForm({
     setLateFee(subunitsToMajor(settings.lateCancellationFeeSubunits));
     setStepUpThreshold(subunitsToMajor(settings.stepUpPayoutThresholdSubunits));
     setEnforceLimits(settings.enforceKycSpendingLimits);
+    setAutoReleaseHours(String(settings.autoReleaseHours ?? 72));
+    setDisputeEvidenceHours(String(settings.disputeEvidenceHours ?? 48));
+    setDualApprovalThreshold(subunitsToMajor(settings.disputeDualApprovalThresholdSubunits));
   }
 
   async function handleSave(e: FormEvent) {
@@ -105,6 +113,15 @@ function CountryPricingForm({
         return Math.round(n * 100);
       };
 
+      const parsedAutoRelease = Math.round(Number(autoReleaseHours));
+      if (!Number.isFinite(parsedAutoRelease) || parsedAutoRelease < 12 || parsedAutoRelease > 336) {
+        throw new Error("Auto-release window must be between 12 and 336 hours.");
+      }
+      const parsedEvidence = Math.round(Number(disputeEvidenceHours));
+      if (!Number.isFinite(parsedEvidence) || parsedEvidence < 12 || parsedEvidence > 168) {
+        throw new Error("Dispute evidence window must be between 12 and 168 hours.");
+      }
+
       await api.settings.updateCountryPricingSettings(settings.country, {
         standardCommissionBps: toBps(standardPct),
         proEliteCommissionBps: toBps(elitePct),
@@ -112,6 +129,11 @@ function CountryPricingForm({
         lateCancellationFeeSubunits: majorToSubunits(lateFee),
         stepUpPayoutThresholdSubunits: stepUpThreshold.trim() ? majorToSubunits(stepUpThreshold) : null,
         enforceKycSpendingLimits: enforceLimits,
+        autoReleaseHours: parsedAutoRelease,
+        disputeEvidenceHours: parsedEvidence,
+        disputeDualApprovalThresholdSubunits: dualApprovalThreshold.trim()
+          ? majorToSubunits(dualApprovalThreshold)
+          : null,
       });
       setFeedback({ kind: "ok", text: `Saved ${settings.country} settings. Changes are live immediately.` });
       onSaved();
@@ -181,6 +203,44 @@ function CountryPricingForm({
             hint="Leave blank for no threshold"
             value={stepUpThreshold}
             onChange={setStepUpThreshold}
+            disabled={!canEdit}
+            min="0"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4 rounded-card border border-border bg-surface p-4 sm:p-6">
+        <div>
+          <h2 className="text-title font-medium text-fg">Hold &amp; Dispute Timing</h2>
+          <p className="mt-1 text-body-sm text-fg-muted">
+            Snapshotted at transition time — changes apply only to future job completions and newly opened disputes.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <NumberField
+            label="Auto-release window (hours)"
+            hint="12–336h (default 72h)"
+            value={autoReleaseHours}
+            onChange={setAutoReleaseHours}
+            disabled={!canEdit}
+            min="12"
+            max="336"
+          />
+          <NumberField
+            label="Dispute evidence window (hours)"
+            hint="12–168h (default 48h)"
+            value={disputeEvidenceHours}
+            onChange={setDisputeEvidenceHours}
+            disabled={!canEdit}
+            min="12"
+            max="168"
+          />
+          <NumberField
+            label={`Dual-approval threshold (${settings.currency})`}
+            hint="Blank = disabled"
+            value={dualApprovalThreshold}
+            onChange={setDualApprovalThreshold}
             disabled={!canEdit}
             min="0"
           />

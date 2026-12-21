@@ -92,6 +92,18 @@ export async function getUser(id: string): Promise<User> {
       isRevoked: boolean;
       lastActiveAt: string;
     }>;
+    bankVerifications?: Array<{
+      id: string;
+      country: string;
+      method: string;
+      bankCode?: string | null;
+      accountNumberMasked: string;
+      accountName: string;
+      verifiedIdName: string;
+      similarityScore: string;
+      isApproved: boolean;
+      createdAt: string;
+    }>;
   }>(endpoints.user(id));
   const mapped = mapBackendUser(res.profile);
   const firstAddr = res.addresses?.[0];
@@ -118,6 +130,18 @@ export async function getUser(id: string): Promise<User> {
     createdAt: v.createdAt,
   }));
   mapped.sessions = res.sessions ?? [];
+  mapped.bankVerifications = (res.bankVerifications ?? []).map((b) => ({
+    id: b.id,
+    country: b.country,
+    method: b.method,
+    bankCode: b.bankCode ?? null,
+    accountNumberMasked: b.accountNumberMasked,
+    accountName: b.accountName,
+    verifiedIdName: b.verifiedIdName,
+    similarityScore: b.similarityScore,
+    isApproved: b.isApproved,
+    createdAt: b.createdAt,
+  }));
   return mapped;
 }
 
