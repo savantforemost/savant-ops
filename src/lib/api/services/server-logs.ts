@@ -26,6 +26,9 @@ export interface ServerLogEntry {
   path?: string;
   status?: number;
   durationMs?: number;
+  errorType?: string;
+  errorMessage?: string;
+  validationErrors?: string[];
   stack?: string;
 }
 

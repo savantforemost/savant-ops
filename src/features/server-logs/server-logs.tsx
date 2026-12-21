@@ -435,10 +435,27 @@ export function ServerLogsView() {
                 ["Path", selected.path ?? "—"],
                 ["Route", selected.route ?? "—"],
                 ["HTTP status", selected.status !== undefined ? String(selected.status) : "—"],
+                ...(selected.errorType ? ([["Error type", selected.errorType]] as [string, string][]) : []),
                 ["Duration", selected.durationMs !== undefined ? `${selected.durationMs}ms` : "—"],
                 ["Request ID", selected.requestId ?? "—"],
               ]}
             />
+
+            {selected.errorMessage && (
+              <section className="flex min-w-0 flex-col rounded-card bg-danger-bg p-4 sm:p-5">
+                <h2 className="mb-2 text-h4 font-normal text-danger">Why it failed</h2>
+                <p className="break-words text-body-sm text-danger">{selected.errorMessage}</p>
+                {selected.validationErrors?.length ? (
+                  <ul className="mt-2 list-disc space-y-1 pl-4 font-mono text-caption text-danger">
+                    {selected.validationErrors.map((errLine, idx) => (
+                      <li key={idx} className="break-words">
+                        {errLine}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </section>
+            )}
 
             <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
               <h2 className="mb-2 text-h4 font-normal text-fg">Message</h2>
