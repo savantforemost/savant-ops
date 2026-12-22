@@ -196,8 +196,3 @@ export function showInNav(roleInput: RoleInput, href: string): boolean {
 export function homeRoute(roleInput: RoleInput): string {
   return canOpenRoute(roleInput, "/overview") ? "/overview" : "/users";
 }
-
-export function isReadOnlySupport(roleInput: RoleInput): boolean {
-  const list = normalizeRoles(roleInput);
-  return list.length === 1 && list[0] === "support_agent";
-}

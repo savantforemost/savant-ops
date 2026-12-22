@@ -73,4 +73,3 @@ export function formatMoney(amount: number, currency = "NGN"): string {
 /** Backwards-compatible alias — prefer formatMoney(amount, currency). */
 export const formatNaira = (amount: number, currency = "NGN") => formatMoney(amount, currency);
 
-export const formatPercent = (n: number) => `${n}%`;

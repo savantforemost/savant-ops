@@ -1,5 +1,5 @@
 import { endpoints, USE_MOCKS } from "../config";
-import { ApiError, http } from "../http";
+import { http } from "../http";
 import { db } from "../mock/db";
 import { forbidden, recordAudit, requireReason } from "../mock/guard";
 import { mockCurrentAdmin } from "../mock/session";
@@ -239,10 +239,6 @@ export async function changeAdministratorRoles(
     lastActiveAt: updated.createdAt,
     twoFactorEnabled: true,
   };
-}
-
-export async function changeAdministratorRole(id: string, role: Exclude<AdminRole, "super_admin">): Promise<Administrator> {
-  return changeAdministratorRoles(id, [role]);
 }
 
 export async function removeAdministrator(id: string, reason: string): Promise<void> {

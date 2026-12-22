@@ -43,8 +43,6 @@ export function getActiveApiBaseUrl(): string {
   return ENV_API_URLS[activeEnv] || ENV_API_URLS.staging || ENV_API_URLS.production;
 }
 
-export const API_BASE_URL = getActiveApiBaseUrl();
-
 export const USE_MOCKS =
   process.env.NEXT_PUBLIC_USE_MOCKS !== "false" || (!ENV_API_URLS.staging && !ENV_API_URLS.production);
 

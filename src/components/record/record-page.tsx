@@ -47,17 +47,3 @@ export function RecordPage<T>({
     </PageContent>
   );
 }
-
-/** Action whose flow is not designed yet: shown, but disabled. */
-export function PlannedAction({ children }: { children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      disabled
-      title="Not available yet"
-      className="inline-flex h-9.5 items-center self-start rounded-control bg-muted px-3.5 text-body-sm font-medium text-fg opacity-50"
-    >
-      {children}
-    </button>
-  );
-}
