@@ -148,6 +148,18 @@ function mapJob(j: BackendJob): Job {
     CANCELLED: "cancelled",
     DISPUTED: "expired",
   };
+  const totalSubunits = Number(j.totalAmountSubunits ?? 0);
+  const hasAcceptedOffer =
+    Boolean(j.proId) &&
+    totalSubunits > 0 &&
+    !["OPEN", "PENDING_ACCEPTANCE", "QUOTED"].includes(j.status);
+  const paidStatuses = new Set([
+    "ESCROW_HELD",
+    "IN_PROGRESS",
+    "COMPLETED_BY_PRO",
+    "RELEASED",
+    "DISPUTED",
+  ]);
   return {
     id: j.id,
     service: `${j.jobCode} · ${j.title}`,
@@ -160,13 +172,13 @@ function mapJob(j: BackendJob): Job {
     offers: 0,
     serviceArea: j.country ?? "—",
     bookingWindowHours: null,
-    currentOffer: j.totalAmountSubunits
+    currentOffer: hasAcceptedOffer
       ? {
           professionalName: j.proId ? `Pro ${j.proId.slice(0, 8)}` : "Assigned Pro",
           labour: toNaira(j.laborAmountSubunits),
           materials: toNaira(j.materialsAmountSubunits),
           total: toNaira(j.totalAmountSubunits),
-          payment: j.status === "PAYMENT_PENDING" ? "awaiting_payment" : "paid",
+          payment: paidStatuses.has(j.status) ? "paid" : "awaiting_payment",
         }
       : null,
     createdAt: j.createdAt,
