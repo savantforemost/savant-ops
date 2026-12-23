@@ -70,7 +70,7 @@ export function PaymentsView() {
     <>
       <ListScreen
         title="Payments"
-        description="Monitor escrow accounts, payouts, refunds, and transfer outbox health."
+        description="Monitor payment holds, payouts, refunds, and transfer outbox health."
         entity="records"
         tabs={[
           { value: "all", label: "All records" },
@@ -218,7 +218,7 @@ export function TransactionRecord({ params }: { params: Promise<{ id: string }> 
         <section className="flex min-w-0 flex-col rounded-card bg-muted p-4 sm:p-5">
           <h2 className="mb-1 text-h4 font-normal text-fg">Double-entry ledger</h2>
           <p className="text-body-sm text-fg-muted">
-            Immutable append-only debits and credits recorded for this escrow account.
+            Immutable append-only debits and credits recorded for this payment hold.
           </p>
           {!t.ledgerEntries || t.ledgerEntries.length === 0 ? (
             <p className="mt-4 text-body-sm text-fg-muted">No ledger entries recorded yet.</p>

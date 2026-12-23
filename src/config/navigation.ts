@@ -5,6 +5,7 @@ import {
   Flag,
   House,
   LayoutGrid,
+  LifeBuoy,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -41,6 +42,7 @@ export const navigation: NavGroup[] = [
     items: [
       { label: "Payments", href: "/payments", icon: CreditCard },
       { label: "Disputes", href: "/disputes", icon: Flag },
+      { label: "Support", href: "/support", icon: LifeBuoy },
     ],
   },
   {

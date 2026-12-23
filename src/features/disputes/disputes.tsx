@@ -113,7 +113,7 @@ export function DisputeRecord({ params }: { params: Promise<{ id: string }> }) {
           open
           onClose={() => setResolving(null)}
           title="Resolve dispute"
-          description={`Issue a binding escrow ruling for dispute ${resolving.id}.`}
+          description={`Issue a binding settlement ruling for dispute ${resolving.id}.`}
           initialValues={{
             resolutionType: "FULL_CLIENT" as "FULL_PRO" | "FULL_CLIENT" | "SPLIT",
             proShareNaira: "",
@@ -127,9 +127,9 @@ export function DisputeRecord({ params }: { params: Promise<{ id: string }> }) {
                 placeholder="Select ruling"
                 value={v.resolutionType}
                 options={[
-                  { value: "FULL_CLIENT", label: "Full refund to Client", description: "Refunds 100% of locked escrow to the client." },
-                  { value: "FULL_PRO", label: "Full payout to Pro", description: "Releases escrow to the Pro (minus commission)." },
-                  { value: "SPLIT", label: "Split settlement", description: "Divide locked escrow between Pro and Client." },
+                  { value: "FULL_CLIENT", label: "Full refund to Client", description: "Refunds 100% of held funds to the client." },
+                  { value: "FULL_PRO", label: "Full payout to Pro", description: "Releases held funds to the Pro (minus commission)." },
+                  { value: "SPLIT", label: "Split settlement", description: "Divide held funds between Pro and Client." },
                 ]}
                 onChange={(resolutionType) =>
                   set({ resolutionType: resolutionType as "FULL_PRO" | "FULL_CLIENT" | "SPLIT" })
@@ -185,7 +185,7 @@ export function DisputeRecord({ params }: { params: Promise<{ id: string }> }) {
           }
           success={() => ({
             title: "Dispute resolved",
-            description: "The escrow settlement has been queued and recorded in the audit log.",
+            description: "The settlement has been queued and recorded in the audit log.",
           })}
           failureTitle="Could not resolve dispute"
         />

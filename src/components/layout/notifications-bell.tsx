@@ -14,7 +14,7 @@ const CATEGORY_LABEL: Record<OpsNotificationItem["category"], string> = {
   KYC: "KYC",
   DISPUTE: "Dispute",
   TRANSFER: "Transfer",
-  PAYMENT: "Escrow",
+  PAYMENT: "Payment hold",
   JOB: "Job",
 };
 

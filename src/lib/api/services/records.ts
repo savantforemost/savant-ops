@@ -540,7 +540,7 @@ function mapDispute(d: BackendDispute): Dispute {
     professionalName: "Assigned Pro",
     clientStatement: d.description,
     proResponse: "—",
-    funds: `${d.currency} Escrow (${d.status})`,
+    funds: `${d.currency} Payment hold (${d.status})`,
   };
 }
 

@@ -106,7 +106,7 @@ export const permissionLabels: Record<Permission, string> = {
   "users.manage": "Create / delete users",
   "certification.manage": "Grant / revoke Pro certification",
   "kyc.review": "Approve / reject KYC checks",
-  "disputes.resolve": "Resolve disputes & escrow splits",
+  "disputes.resolve": "Resolve disputes & payment hold splits",
   "catalog.manage": "Add / edit service catalogue & price floors",
   "pricing.manage": "Configure commission, fees & KYC limits",
   "admins.manage": "Manage staff roles & access",
@@ -137,9 +137,9 @@ export const roleTitle: Record<AdminRole, string> = {
 
 export const roleDescription: Record<AdminRole, string> = {
   super_admin: "Full access across all operations, team roles, pricing, catalogue, and certification.",
-  finance_admin: "Manage pricing, fees, and spending limits; inspect escrow transactions and jobs.",
+  finance_admin: "Manage pricing, fees, and spending limits; inspect held payments and jobs.",
   compliance_officer: "Review KYC checks, suspend or restore accounts, and inspect audit logs.",
-  dispute_arbitrator: "Review and resolve marketplace disputes and escrow splits.",
+  dispute_arbitrator: "Review and resolve marketplace disputes and payment hold splits.",
   support_agent: "Read-only access to users, professionals, jobs, and disputes.",
 };
 
@@ -147,9 +147,9 @@ export const roleDescription: Record<AdminRole, string> = {
 const routeAccess: Record<AdminRole, string[] | null> = {
   super_admin: null,
   finance_admin: ["/overview", "/jobs", "/payments", "/settings"],
-  compliance_officer: ["/overview", "/users", "/professionals", "/identity-checks", "/payments", "/disputes", "/audit-log", "/settings"],
-  dispute_arbitrator: ["/overview", "/jobs", "/disputes", "/settings"],
-  support_agent: ["/users", "/professionals", "/jobs", "/disputes", "/settings"],
+  compliance_officer: ["/overview", "/users", "/professionals", "/identity-checks", "/payments", "/disputes", "/support", "/audit-log", "/settings"],
+  dispute_arbitrator: ["/overview", "/jobs", "/disputes", "/support", "/settings"],
+  support_agent: ["/users", "/professionals", "/jobs", "/disputes", "/support", "/settings"],
 };
 
 /** Detail-only cross-links a role may follow from a Dispute, Payment, or Risk Flag (not shown in sidebar). */
